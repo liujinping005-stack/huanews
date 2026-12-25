@@ -68,13 +68,7 @@ function itemInner(i) {
   return `<div class="cv-text" style="${textCss(i)}">${esc(i.text)}</div>`;
 }
 const canvasHtml = (a) => `<div class="cv" style="width:${CW}px;height:${Number(a.height)}px;background:${hex(a.bg, '#ffffff')}">${a.items.map((i) => `<div class="cv-item" style="${box(i)}">${itemInner(i)}</div>`).join('')}</div>`;
-// 手机上按从上到下的顺序排列，字不会缩得看不清
-const stackHtml = (a) => `<div class="cv-stack" style="background:${hex(a.bg, '#ffffff')}">${[...a.items].sort((p, q) => p.y - q.y || p.x - q.x).map((i) => {
-  if (i.type === 'image') return `<div style="width:${Math.min(100, Math.max(55, i.w / 10))}%;aspect-ratio:${Number(i.w)}/${Number(i.h)}">${itemInner(i)}</div>`;
-  if (i.type === 'line') return `<hr style="border:0;height:2px;width:100%;background:${hex(i.color, '#10264f')}">`;
-  return `<div class="cv-text" style="${textCss(i)};font-size:${Math.min(Number(i.size), Math.max(16, 16 + (i.size - 20) * 0.5))}px;width:100%">${esc(i.text)}</div>`;
-}).join('')}</div>`;
-
+// 所有设备都按电脑上的版式整页缩放
 function fitCanvas(wrap) {
   const cv = wrap.firstElementChild;
   if (!cv || !wrap.clientWidth) return;
@@ -96,7 +90,6 @@ async function viewAbout() {
   }
   if (!a.items.length) return none();
   loadFonts(a.items);
-  if (a.mobile !== 'scale' && matchMedia('(max-width:700px)').matches) return (main().innerHTML = stackHtml(a));
   main().innerHTML = `<div class="cv-wrap">${canvasHtml(a)}</div>`;
   const wrap = main().firstElementChild;
   viewObserver = new ResizeObserver(() => fitCanvas(wrap));
@@ -162,14 +155,14 @@ async function mountAbout(saved) {
   if (!draft || !dirty) {
     let base = saved;
     if (saved.mode !== 'canvas') base = saved.blocks?.length ? await fromBlocks(saved) : { height: 700, items: [] };
-    draft = JSON.parse(JSON.stringify({ mode: 'canvas', height: base.height, bg: saved.bg || '#ffffff', mobile: saved.mobile || 'stack', items: base.items }));
+    draft = JSON.parse(JSON.stringify({ mode: 'canvas', height: base.height, bg: saved.bg || '#ffffff', mobile: 'scale', items: base.items }));
     sel = -1; undoStack = []; redoStack = [];
   }
   root.innerHTML = `<p class="note">像 PPT 一样：拖动来移动，拖四周的小方块改大小，<b>双击文字</b>直接打字。图片也可以直接拖进画布或粘贴。改完点“保存页面”才会公开。这是公开页面，不想公开的内容不要写。</p>
     <div class="cv-bar">
       <button type="button" data-act="text">＋文字</button><label class="cv-file">＋图片<input type="file" accept="image/*" multiple data-cvfile></label><button type="button" data-act="line">＋线条</button>
       <button type="button" data-act="undo">↶ 撤销</button><button type="button" data-act="redo">↷ 重做</button>
-      <label>背景 <input type="color" data-page="bg"></label><label>手机上 <select data-page="mobile">${option([['stack', '从上到下排列（字清楚）'], ['scale', '整页缩小（版式一样）']], draft.mobile)}</select></label>
+      <label>背景 <input type="color" data-page="bg"></label>
       <button type="button" data-act="template">套用模板</button><button type="button" class="primary" data-act="save">保存页面</button>
     </div>
     <div class="cv-bar cv-props"></div>
