@@ -51,7 +51,7 @@ function chrome() {
   $('#account').innerHTML = `<a href="#/saved"><button>🔖 ${t('bookmarks')}</button></a>${S.admin ? `<a href="#/admin"><button class="primary">${t('admin')}</button></a>` : ''}`;
   $('#search input').placeholder = t('search');
   $('#search button').textContent = t('search');
-  $('#foot').innerHTML = `© ${new Date().getFullYear()} 華洋通信社 HUA WORLD PRESS`;
+  $('#foot').innerHTML = `<p class="foot-about"><a href="#/about">${t('about')}</a></p>© ${new Date().getFullYear()} 華洋通信社 HUA WORLD PRESS`;
   clocks();
   quotes();
 }
@@ -242,6 +242,7 @@ async function render() {
     else if (page === 's') { const q = decodeURIComponent(arg); await viewList(`q=${encodeURIComponent(q)}`, `${t('search')}: ${q}`); }
     else if (page === 'a') await viewArticle(Number(arg));
     else if (page === 'saved') await viewSaved();
+    else if (page === 'about') await viewAbout();
     else if (page === 'admin') await viewAdmin();
     else if (page === 'edit') await viewEditor(Number(arg) || 0);
     else await viewHome();

@@ -5,6 +5,7 @@ import { adminRoutes } from './admin.js';
 import { tick } from './ingest.js';
 import { market } from './market.js';
 import { publicBanner } from './banner.js';
+import { getAbout } from './about.js';
 import { LANGS, CATEGORIES } from './ai.js';
 
 const pick = (i18n, lang) => i18n[lang] || i18n.ja || Object.values(i18n)[0];
@@ -48,6 +49,7 @@ async function api(req, env, ctx, url) {
 
   if (path === '/api/me') return json({ admin });
   if (path === '/api/banner' && method === 'GET') return json(await publicBanner(env));
+  if (path === '/api/about' && method === 'GET') return json(await getAbout(env));
   if (path.startsWith('/api/admin/')) { if (!admin) fail(401, 'login_required'); return adminRoutes(req, env, path, body, url); }
 
   if (path === '/api/market') return json(await market(env, ctx, url.searchParams.get('tab') || 'us'));

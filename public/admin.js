@@ -4,7 +4,7 @@ const catOptions = (sel) => ALLCATS.map((c) => `<option value="${c}" ${c === sel
 const STATUS = { published: '已发布', draft: '草稿', hidden: '隐藏' };
 const ORIGIN = { ai: 'AI抓取', x: 'X', admin: '手动' };
 
-const ADMIN_TABS = [['overview', '📊 概览'], ['banner', '🖼 顶部轮播'], ['news', '📰 新闻管理'], ['comments', '💬 评论管理'], ['import', '🔗 贴链接'], ['settings', '⚙️ 设置']];
+const ADMIN_TABS = [['overview', '📊 概览'], ['banner', '🖼 顶部轮播'], ['about', '👤 創立者について'], ['news', '📰 新闻管理'], ['comments', '💬 评论管理'], ['import', '🔗 贴链接'], ['settings', '⚙️ 设置']];
 
 function viewLogin() {
   main().innerHTML = `<div class="panel"><h2>管理员登录</h2><form id="login">${field('password', '管理员密码', 'password', 'required autocomplete="current-password"')}<button class="primary full">进入管理界面</button></form></div>`;
@@ -13,7 +13,7 @@ function viewLogin() {
 
 async function viewAdmin(tab = location.hash.split('/')[2] || 'overview') {
   if (!S.admin) return viewLogin();
-  const [st, arts, comments, bn] = await Promise.all([api('/admin/status'), api('/admin/articles'), api('/admin/comments'), api('/admin/banner')]);
+  const [st, arts, comments, bn, about] = await Promise.all([api('/admin/status'), api('/admin/articles'), api('/admin/comments'), api('/admin/banner'), api('/admin/about')]);
   const c = st.config, o = st.options;
   const ok = (v) => (v ? `✅ ${v === true ? '已设置' : esc(v)}` : '❌ 未设置');
   const symbolText = Object.entries(st.symbols).map(([k, list]) => `[${k}]\n${list.map((x) => x.join(', ')).join('\n')}`).join('\n\n');
@@ -30,6 +30,7 @@ async function viewAdmin(tab = location.hash.split('/')[2] || 'overview') {
     <div class="actions"><button>保存数量</button><button type="button" id="run" class="primary">立即抓取一次</button></div></form>
     ${storageBlock(st.storage)}</div>
   <div class="panel wide" data-pane="banner"><h2>顶部轮播</h2><div id="banner"></div></div>
+  <div class="panel wide" data-pane="about"><h2>創立者について</h2><div id="aboutEditor"></div></div>
   <div class="panel wide" data-pane="import"><h2>贴链接生成新闻</h2><p class="meta">把 X 帖子链接贴进来（或直接贴文字），AI 写成四种语言的草稿。不需要付费的 X 接口。</p>
     <form id="import">${field('url', '链接')}<label>文字（链接抓不到时填写）</label><textarea name="text" rows="3"></textarea><label>栏目</label><select name="category"><option value="">让 AI 判断</option>${catOptions('')}</select><p><button class="primary">生成草稿</button></p></form></div>
   <div class="panel wide" data-pane="news"><h2>新闻管理</h2><div class="scroll"><table>${arts.map((a) => `<tr><td>${date(a.created_at)}</td><td>${ORIGIN[a.origin] || ''}</td><td><a href="#/a/${a.id}">${esc((a.i18n['zh-Hans'] || a.i18n.ja || Object.values(a.i18n)[0]).title)}</a></td><td>${STATUS[a.status]}${a.pinned ? ' 📌' : ''}</td><td><a href="#/edit/${a.id}"><button>编辑</button></a></td></tr>`).join('') || '<tr><td>暂无</td></tr>'}</table></div></div>
@@ -60,6 +61,7 @@ async function viewAdmin(tab = location.hash.split('/')[2] || 'overview') {
   };
   form.addEventListener('submit', (e) => { e.preventDefault(); guard(async () => { if (await saveCounts()) toast(t('saved')); })(); });
   mountBanner(bn);
+  mountAbout(about);
   $('#run').addEventListener('click', guard(async (e) => {
     const b = e.target;
     if (!(await saveCounts())) return;

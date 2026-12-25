@@ -1,5 +1,7 @@
 window.I18N={
  "ja": {
+  "about": "創立者について",
+  "aboutEmpty": "準備中です",
   "home": "ホーム",
   "tech": "テクノロジー",
   "uspol": "米国政治",
@@ -52,6 +54,8 @@ window.I18N={
   "adminbadge": "管理人"
  },
  "zh-Hant": {
+  "about": "關於創辦人",
+  "aboutEmpty": "內容準備中",
   "home": "首頁",
   "tech": "科技",
   "uspol": "美股政治",
@@ -104,6 +108,8 @@ window.I18N={
   "adminbadge": "管理員"
  },
  "zh-Hans": {
+  "about": "关于创始人",
+  "aboutEmpty": "内容准备中",
   "home": "首页",
   "tech": "科技",
   "uspol": "美股政治",
@@ -156,6 +162,8 @@ window.I18N={
   "adminbadge": "管理员"
  },
  "en": {
+  "about": "About the Founder",
+  "aboutEmpty": "Coming soon",
   "home": "Home",
   "tech": "Technology",
   "uspol": "US Politics",

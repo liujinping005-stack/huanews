@@ -3,6 +3,7 @@ import { LANGS, CATEGORIES, translate, writeArticle } from './ai.js';
 import { DEFAULT_SOURCES, getOptions, runStep, MAX_PER_CATEGORY, insertArticle, fetchFeed } from './ingest.js';
 import { DEFAULT_SYMBOLS } from './market.js';
 import { getBanner, saveBanner } from './banner.js';
+import { getAbout, saveAbout } from './about.js';
 
 function articleInput(b) {
   const i18n = {};
@@ -82,6 +83,8 @@ export async function adminRoutes(req, env, path, body, url) {
       storage: await storage(env),
     });
   }
+  if (path === '/api/admin/about' && m === 'GET') return json(await getAbout(env));
+  if (path === '/api/admin/about' && m === 'PUT') return json(await saveAbout(env, body));
   if (path === '/api/admin/banner' && m === 'GET') return json(await getBanner(env));
   if (path === '/api/admin/banner' && m === 'PUT') return json(await saveBanner(env, body));
   if (path === '/api/admin/purge' && m === 'GET') return json(await purgePlan(env, url.searchParams.get('range')));
