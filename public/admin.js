@@ -15,7 +15,8 @@ async function viewAdmin(tab = location.hash.split('/')[2] || 'overview') {
   if (!S.admin) return viewLogin();
   const [st, arts, comments, bn, about, cats] = await Promise.all([api('/admin/status'), api('/admin/articles'), api('/admin/comments'), api('/admin/banner'), api('/admin/about'), api('/admin/categories')]);
   allCats = cats;
-  const activeIds = cats.filter((x) => !x.hidden).map((x) => x.id);
+  const aiIds = cats.filter((x) => !x.manual).map((x) => x.id);
+  const activeIds = cats.filter((x) => !x.hidden && !x.manual).map((x) => x.id);
   const c = st.config, o = st.options;
   const ok = (v) => (v ? `✅ ${v === true ? '已设置' : esc(v)}` : '❌ 未设置');
   const symbolText = Object.entries(st.symbols).map(([k, list]) => `[${k}]\n${list.map((x) => x.join(', ')).join('\n')}`).join('\n\n');
@@ -27,7 +28,7 @@ async function viewAdmin(tab = location.hash.split('/')[2] || 'overview') {
     <p>X接口：${ok(c.x)}　AI：${ok(c.ai)}</p>
     <div class="note">${st.lastRun ? `上次运行 ${date(st.lastRun.at)}<br>X：${esc(st.lastRun.x || '-')}<br>RSS：${esc(st.lastRun.rss || '-')}<br>生成：${st.lastRun.ai?.made ?? 0} 篇 ${esc((st.lastRun.ai?.errors || []).join('; '))}` : '还没有运行过。每小时整点起自动抓取。'}</div>
     <h3>抓取数量</h3><p class="meta">每个栏目每次抓几篇（0 = 不抓，最多 15）。每小时自动抓取也按这个数量，点下面任一按钮都会保存。</p>
-    <form id="counts"><div class="counts">${allIds().map((k) => `<div>${field(`n_${k}`, esc(t(k)), 'number', `value="${o.counts[k]}" min="0" max="15" required`)}</div>`).join('')}</div>
+    <form id="counts"><div class="counts">${aiIds.map((k) => `<div>${field(`n_${k}`, esc(t(k)), 'number', `value="${o.counts[k]}" min="0" max="15" required`)}</div>`).join('')}</div>
     ${field('dailyCap', '每天最多生成篇数（控制 AI 费用）', 'number', `value="${o.dailyCap}" min="0" max="2000" required`)}<p class="meta" id="estimate"></p>
     <div class="actions"><button>保存数量</button><button type="button" id="run" class="primary">立即抓取一次</button></div></form>
     ${storageBlock(st.storage)}</div>
@@ -48,7 +49,7 @@ async function viewAdmin(tab = location.hash.split('/')[2] || 'overview') {
   $('#main').querySelectorAll('[data-pane]').forEach((p) => { p.hidden = p.dataset.pane !== tab; });
   $('#logout').addEventListener('click', guard(async () => { await api('/logout', 'POST'); S.admin = false; location.hash = '#/'; }));
   const form = $('#counts');
-  const readCounts = () => ({ counts: Object.fromEntries(allIds().map((k) => [k, Number(form[`n_${k}`].value) || 0])), dailyCap: Number(form.dailyCap.value) || 0 });
+  const readCounts = () => ({ counts: Object.fromEntries(aiIds.map((k) => [k, Number(form[`n_${k}`].value) || 0])), dailyCap: Number(form.dailyCap.value) || 0 });
   const estimate = () => {
     const { counts, dailyCap } = readCounts();
     const hour = activeIds.reduce((a, k) => a + (counts[k] || 0), 0);
@@ -111,15 +112,16 @@ const REGION_NAMES = { ja: '日本（日语新闻）', 'zh-TW': '台湾（繁体
 function mountCats(saved) {
   const box = $('#cats');
   const list = saved.map((c) => ({ ...c, names: { ...c.names } }));
-  const card = (c, i) => `<div class="ab-card" data-i="${i}"><div class="ab-head"><b>${esc(c.names['zh-Hans'] || '新栏目')}</b><span>
+  const card = (c, i) => `<div class="ab-card" data-i="${i}"><div class="ab-head"><b>${esc(c.names.ja || '新栏目')}</b><span>
     <button type="button" data-move="-1" ${i ? '' : 'disabled'}>↑ 上移</button><button type="button" data-move="1" ${i < list.length - 1 ? '' : 'disabled'}>↓ 下移</button>${c.id === 'other' ? '' : '<button type="button" class="danger" data-drop>删除</button>'}</span></div>
-    <label>名称（中文）</label><input data-name="zh-Hans" maxlength="30" value="${esc(c.names['zh-Hans'])}" placeholder="例如：体育">
-    <details><summary class="meta">其他语言的名称（空着会自动翻译）</summary>${LANGS.filter(([k]) => k !== 'zh-Hans').map(([k, n]) => `<label>${n}</label><input data-name="${k}" maxlength="30" value="${esc(c.names[k])}">`).join('')}</details>
-    <label>自动抓取的关键词（可空，空着就只能手动发新闻）</label><input data-k="keyword" maxlength="100" value="${esc(c.keyword)}" placeholder="例如：野球 OR サッカー">
-    <label>去哪里搜</label><select data-k="region">${Object.entries(REGION_NAMES).map(([k, n]) => `<option value="${k}" ${c.region === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
+    <label>栏目名（日语）</label><input data-name="ja" maxlength="30" value="${esc(c.names.ja)}" placeholder="例：スポーツ">
+    <details><summary class="meta">其他语言的名称（空着会自动翻译）</summary>${LANGS.filter(([k]) => k !== 'ja').map(([k, n]) => `<label>${n}</label><input data-name="${k}" maxlength="30" value="${esc(c.names[k])}">`).join('')}</details>
+    <label>投稿方式</label><select data-k="manual"><option value="" ${c.manual ? '' : 'selected'}>AI 投稿 + 我自己投稿</option><option value="1" ${c.manual ? 'selected' : ''}>只有我自己投稿</option></select>
+    <div data-ai ${c.manual ? 'hidden' : ''}><label>自动抓取的关键词（可空，新栏目空着就抓不到）</label><input data-k="keyword" maxlength="100" value="${esc(c.keyword)}" placeholder="例如：野球 OR サッカー">
+    <label>去哪里搜</label><select data-k="region">${Object.entries(REGION_NAMES).map(([k, n]) => `<option value="${k}" ${c.region === k ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
     ${c.id === 'other' ? '' : `<p><label class="inline"><input type="checkbox" data-hidden ${c.hidden ? 'checked' : ''}>隐藏（导航和首页不显示，也不抓取）</label></p>`}</div>`;
   const draw = () => {
-    box.innerHTML = `<p class="note">添加、改名、排序后，点下面的“保存栏目”才生效。填了关键词的栏目会每小时自动抓取，篇数在“概览 → 抓取数量”里设。关键词的语言要和“去哪里搜”一致。</p>
+    box.innerHTML = `<p class="note">添加、改名、排序后，点下面的“保存栏目”才生效。选“只有我自己投稿”的栏目，AI 不会往里面放任何新闻。AI 投稿的篇数在“概览 → 抓取数量”里设；新栏目要填关键词 AI 才能抓到内容，关键词的语言要和“去哪里搜”一致。</p>
       ${list.map(card).join('')}<div class="actions"><button type="button" data-add>＋ 添加栏目</button><button type="button" class="primary" data-save>保存栏目</button></div>`;
   };
   draw();
@@ -128,11 +130,12 @@ function mountCats(saved) {
     const el = e.target;
     if (el.dataset.name) {
       const c = at(el);
-      // 改了中文名，其他语言重新自动翻译
-      if (el.dataset.name === 'zh-Hans') el.closest('[data-i]').querySelectorAll('details input').forEach((x) => { x.value = ''; c.names[x.dataset.name] = ''; });
+      // 改了日语名，其他语言重新自动翻译
+      if (el.dataset.name === 'ja') el.closest('[data-i]').querySelectorAll('details input').forEach((x) => { x.value = ''; c.names[x.dataset.name] = ''; });
       c.names[el.dataset.name] = el.value;
     }
-    if (el.dataset.k) at(el)[el.dataset.k] = el.value;
+    if (el.dataset.k === 'manual') { at(el).manual = !!el.value; el.closest('[data-i]').querySelector('[data-ai]').hidden = !!el.value; }
+    else if (el.dataset.k) at(el)[el.dataset.k] = el.value;
     if ('hidden' in el.dataset) at(el).hidden = el.checked;
   };
   box.onclick = guard(async (e) => {
@@ -140,12 +143,12 @@ function mountCats(saved) {
     if (!b) return;
     if ('add' in b.dataset) {
       if (list.length >= 20) return toast('最多 20 个栏目');
-      list.splice(list.findIndex((c) => c.id === 'other'), 0, { id: '', names: { ja: '', 'zh-Hant': '', 'zh-Hans': '', en: '' }, keyword: '', region: 'ja', hidden: false });
+      list.splice(list.findIndex((c) => c.id === 'other'), 0, { id: '', names: { ja: '', 'zh-Hant': '', 'zh-Hans': '', en: '' }, keyword: '', region: 'ja', hidden: false, manual: false });
       draw();
-      box.querySelectorAll('[data-name="zh-Hans"]')[list.findIndex((c) => c.id === 'other') - 1].focus();
+      box.querySelectorAll('[data-name="ja"]')[list.findIndex((c) => c.id === 'other') - 1].focus();
     } else if ('drop' in b.dataset) {
       const c = at(b);
-      if (c.id && !confirm(`删除栏目“${c.names['zh-Hans']}”？里面的新闻会移到“其他”，点“保存栏目”后生效。`)) return;
+      if (c.id && !confirm(`删除栏目“${c.names.ja}”？里面的新闻会移到“其他”，点“保存栏目”后生效。`)) return;
       list.splice(list.indexOf(c), 1); draw();
     } else if (b.dataset.move) {
       const i = list.indexOf(at(b)), j = i + Number(b.dataset.move);

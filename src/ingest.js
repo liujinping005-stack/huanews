@@ -181,7 +181,7 @@ export async function processQueue(env, max, opts) {
   const { results } = await env.DB.prepare(
     `UPDATE queue SET state=?1 WHERE key IN (SELECT key FROM queue WHERE state='new' AND tries<3 ORDER BY (origin='x') DESC, created_at, key LIMIT ?2) RETURNING *`)
     .bind(`w${now()}`, room).all();
-  const categories = await getCategories(env);
+  const categories = (await getCategories(env)).filter((c) => !c.manual); // AI 不往“只有我投稿”的栏目里放
   const written = await Promise.all(results.map(async (item) => {
     try { return { item, art: await writeArticle(env, item, categories) }; } catch (e) { return { item, error: e.message }; }
   }));

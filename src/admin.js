@@ -154,8 +154,9 @@ export async function adminRoutes(req, env, path, body, url) {
     }
     if (!text) fail(400, 'no_text');
     let art;
-    try { art = await writeArticle(env, { title: '', body: text, source_name: source || link, category: ids.includes(body.category) ? body.category : '' }, categories); }
+    try { art = await writeArticle(env, { title: '', body: text, source_name: source || link, category: ids.includes(body.category) ? body.category : '' }, categories.filter((c) => !c.manual)); }
     catch (e) { console.log(e.message); fail(502, 'ai_failed'); }
+    if (ids.includes(body.category)) art.category = body.category; // 自己指定的栏目优先
     const row = await insertArticle(env, { ...art, origin: 'x', source_name: source, url: link, status: 'draft' });
     return json({ id: row.id });
   }

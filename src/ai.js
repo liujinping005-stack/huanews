@@ -48,7 +48,7 @@ category: ${guide}。
 出力はJSONのみ: ${shape(ids.join('|'))}`;
   const user = `カテゴリの目安: ${item.category || '未定'}\n出典: ${item.source_name}\n<material>\n${item.title}\n${item.body}\n</material>`;
   const o = parseJson(await callModel(env, system, user));
-  return { category: ids.includes(o.category) ? o.category : item.category || 'other', i18n: toI18n(o) };
+  return { category: [o.category, item.category, 'other'].find((c) => ids.includes(c)) || ids[0] || 'other', i18n: toI18n(o) };
 }
 
 export async function translate(env, from, title, body) {
