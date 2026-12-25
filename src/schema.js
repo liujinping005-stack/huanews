@@ -1,0 +1,19 @@
+const SQL = [
+  `CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS admin_sessions (token_hash TEXT PRIMARY KEY, expires_at INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS rate (k TEXT PRIMARY KEY, n INTEGER NOT NULL, reset_at INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS articles (id INTEGER PRIMARY KEY AUTOINCREMENT, category TEXT NOT NULL, origin TEXT NOT NULL, i18n TEXT NOT NULL, source_name TEXT DEFAULT '', source_url TEXT DEFAULT '', status TEXT DEFAULT 'published', keep INTEGER DEFAULT 0, pinned INTEGER DEFAULT 0, views INTEGER DEFAULT 0, created_at INTEGER NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS idx_articles ON articles(status, category, created_at DESC)`,
+  `CREATE TABLE IF NOT EXISTS queue (key TEXT PRIMARY KEY, origin TEXT, category TEXT, title TEXT, body TEXT, source_name TEXT, url TEXT, state TEXT DEFAULT 'new', tries INTEGER DEFAULT 0, created_at INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS remarks (id INTEGER PRIMARY KEY AUTOINCREMENT, article_id INTEGER NOT NULL, name TEXT NOT NULL, parent_id INTEGER, body TEXT NOT NULL, is_admin INTEGER DEFAULT 0, ip_hash TEXT, created_at INTEGER NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS idx_remarks ON remarks(article_id)`,
+  `CREATE TABLE IF NOT EXISTS likes (article_id INTEGER NOT NULL, ip_hash TEXT NOT NULL, PRIMARY KEY(article_id,ip_hash))`,
+  `CREATE TABLE IF NOT EXISTS quotes (symbol TEXT PRIMARY KEY, data TEXT NOT NULL, updated_at INTEGER NOT NULL)`,
+];
+let ready = false;
+export async function ensureSchema(env) {
+  if (ready) return;
+  const t = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='likes'").first();
+  if (!t) await env.DB.batch(SQL.map((s) => env.DB.prepare(s)));
+  ready = true;
+}
