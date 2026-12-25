@@ -62,18 +62,56 @@ async function viewAdmin(tab = location.hash.split('/')[2] || 'overview') {
   $('#main').querySelectorAll('[data-rm]').forEach((b) => b.addEventListener('click', guard(async () => { if (!confirm(t('confirm'))) return; await api(`/comments/${b.dataset.rm}`, 'DELETE'); await viewAdmin('comments'); })));
 }
 
+// 上传前在浏览器里缩小照片
+function shrinkPhoto(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const im = new Image();
+    im.onload = () => {
+      let size = 1280, quality = 0.82, out;
+      do {
+        const k = Math.min(1, size / Math.max(im.width, im.height));
+        const c = document.createElement('canvas');
+        c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+        const g = c.getContext('2d');
+        g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+        g.drawImage(im, 0, 0, c.width, c.height);
+        out = c.toDataURL('image/jpeg', quality);
+        size *= 0.85; quality -= 0.04;
+      } while (out.length > 400000 && size > 400);
+      URL.revokeObjectURL(url);
+      resolve(out);
+    };
+    im.onerror = () => { URL.revokeObjectURL(url); reject(new Error('这张照片读不出来，请换 JPG 或 PNG')); };
+    im.src = url;
+  });
+}
+
 async function viewEditor(id) {
   if (!S.admin) return viewLogin();
-  const a = id ? await api(`/admin/articles/${id}`) : { category: 'tech', status: 'published', i18n: {} };
+  const a = id ? await api(`/admin/articles/${id}`) : { category: 'tech', status: 'published', i18n: {}, photos: [] };
+  let photos = [...a.photos];
   main().innerHTML = `<div class="panel wide"><h2>${id ? '编辑新闻' : '写新闻'}</h2><form id="edit">
     <label>栏目</label><select name="category">${catOptions(a.category)}</select>
     <p class="note">只写一种语言也可以，然后点对应语言下的“翻译到其他语言”。翻译后请看一眼再保存。</p>
+    <label>照片（可不加，最多 6 张，第一张作封面；选好后要点“保存”）</label><input type="file" id="photo" accept="image/*" multiple><div id="thumbs" class="thumbs"></div>
     ${LANGS.map(([k, n]) => `<h3>${n}</h3><input name="title_${k}" placeholder="标题" maxlength="200" value="${esc(a.i18n[k]?.title)}"><textarea name="body_${k}" rows="6" placeholder="正文">${esc(a.i18n[k]?.body)}</textarea><button type="button" data-tr="${k}">从${n}翻译到其他语言</button>`).join('')}
     ${field('source_name', '来源名称（可空）', 'text', `value="${esc(a.source_name)}"`)}${field('source_url', '来源链接（可空）', 'url', `value="${esc(a.source_url)}"`)}
     <label>状态</label><select name="status">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${a.status === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
     <p><label class="inline"><input type="checkbox" name="pinned" ${a.pinned ? 'checked' : ''}>置顶</label><label class="inline"><input type="checkbox" name="keep" ${a.keep ? 'checked' : ''}>永久保存（不参与半年清理）</label></p>
     <div class="actions"><button class="primary">保存</button>${id ? '<button type="button" id="del" class="danger">删除这条新闻</button>' : ''}</div></form></div>`;
   const f = $('#edit');
+  const show = () => { $('#thumbs').innerHTML = photos.map((p, i) => `<figure>${img(p, '')}<button type="button" data-drop="${i}">移除</button></figure>`).join(''); };
+  show();
+  $('#thumbs').addEventListener('click', (e) => { const i = e.target.dataset.drop; if (i !== undefined) { photos.splice(Number(i), 1); show(); } });
+  $('#photo').addEventListener('change', guard(async (e) => {
+    const files = [...e.target.files].slice(0, 6 - photos.length);
+    const save = $('.actions .primary', f);
+    save.disabled = true;
+    try {
+      for (const file of files) { photos.push((await api('/admin/photos', 'POST', { data: await shrinkPhoto(file) })).id); show(); }
+    } finally { save.disabled = false; e.target.value = ''; }
+  }));
   f.querySelectorAll('[data-tr]').forEach((b) => b.addEventListener('click', guard(async () => {
     const from = b.dataset.tr, old = b.textContent;
     b.disabled = true; b.textContent = '翻译中…';
@@ -84,7 +122,7 @@ async function viewEditor(id) {
   })));
   onSubmit('#edit', async (d) => {
     const i18n = Object.fromEntries(LANGS.map(([k]) => [k, { title: d[`title_${k}`], body: d[`body_${k}`] }]));
-    const r = await api(id ? `/admin/articles/${id}` : '/admin/articles', id ? 'PUT' : 'POST', { ...d, i18n, pinned: !!d.pinned, keep: !!d.keep });
+    const r = await api(id ? `/admin/articles/${id}` : '/admin/articles', id ? 'PUT' : 'POST', { ...d, i18n, photos, pinned: !!d.pinned, keep: !!d.keep });
     toast(t('saved'));
     location.hash = `#/a/${r.id}`;
   });

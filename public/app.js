@@ -87,7 +87,8 @@ async function quotes() {
 }
 
 const meta = (a) => `<span class="meta">${date(a.created_at)}${a.source_name ? ' · ' + esc(a.source_name) : ''}${a.comments ? ` · 💬 ${a.comments}` : ''}</span>`;
-const item = (a, withExcerpt = true) => `<a class="item" href="#/a/${a.id}"><span class="kicker">${t(a.category)}</span><h3>${esc(a.title)}</h3>${withExcerpt ? `<p>${esc(a.excerpt)}${a.excerpt.length >= 160 ? '…' : ''}</p>` : ''}${meta(a)}</a>`;
+const item = (a, withExcerpt = true) => `<a class="item" href="#/a/${a.id}">${img(a.photo, 'thumb')}<span class="kicker">${t(a.category)}</span><h3>${esc(a.title)}</h3>${withExcerpt ? `<p>${esc(a.excerpt)}${a.excerpt.length >= 160 ? '…' : ''}</p>` : ''}${meta(a)}</a>`;
+const img = (id, cls) => (id ? `<img class="${cls}" src="/api/photos/${esc(id)}" alt="" loading="lazy">` : '');
 const empty = () => `<div class="empty">${t('empty')}</div>`;
 
 async function viewHome() {
@@ -95,7 +96,7 @@ async function viewHome() {
   const [latest, ...byCat] = await Promise.all([api(`/articles?lang=${lang}`), ...CATS.map((c) => api(`/articles?lang=${lang}&cat=${c}`))]);
   if (!latest.length) return (main().innerHTML = empty());
   const [first, ...rest] = latest;
-  main().innerHTML = `<div class="lead"><a href="#/a/${first.id}"><span class="kicker">${t(first.category)}</span><h2>${esc(first.title)}</h2><p>${esc(first.excerpt)}</p>${meta(first)}</a>
+  main().innerHTML = `<div class="lead"><a href="#/a/${first.id}">${img(first.photo, 'hero')}<span class="kicker">${t(first.category)}</span><h2>${esc(first.title)}</h2><p>${esc(first.excerpt)}</p>${meta(first)}</a>
     <div class="side">${rest.slice(0, 3).map((a) => `<article><a href="#/a/${a.id}"><span class="kicker">${t(a.category)}</span><h3>${esc(a.title)}</h3>${meta(a)}</a></article>`).join('')}</div></div>
     <div class="cols">${CATS.map((c, i) => `<section class="sec"><h2><a href="#/c/${c}">${t(c)}</a><a href="#/c/${c}">${t('more')} ›</a></h2>${byCat[i].slice(0, 5).map((a, j) => item(a, j === 0)).join('') || empty()}</section>`).join('')}</div>`;
 }
@@ -121,6 +122,7 @@ async function viewArticle(id) {
   const saved = marks().includes(a.id);
   main().innerHTML = `<article class="article"><span class="kicker">${t(a.category)}</span><h1>${esc(a.title)}</h1>
     <div class="meta">${date(a.created_at)}${a.source_name ? ' · ' + esc(a.source_name) : ''} · ${a.views} ${t('views')}${a.status !== 'published' ? ` · [${esc(a.status)}]` : ''}</div>
+    ${a.photos.map((p) => img(p, 'photo')).join('')}
     <div class="body">${esc(a.body)}</div>
     ${a.origin !== 'admin' ? `<div class="note">${t('ainote')}</div>` : ''}
     ${a.source_url ? `<p><a href="${esc(a.source_url)}" target="_blank" rel="noopener noreferrer"><u>${t('source')} ↗</u></a></p>` : ''}

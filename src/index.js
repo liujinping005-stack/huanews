@@ -9,9 +9,10 @@ import { LANGS, CATEGORIES } from './ai.js';
 const pick = (i18n, lang) => i18n[lang] || i18n.ja || Object.values(i18n)[0];
 const card = (r, lang) => {
   const t = pick(JSON.parse(r.i18n), lang);
-  return { id: r.id, category: r.category, origin: r.origin, title: t.title, excerpt: t.body.slice(0, 160), source_name: r.source_name, created_at: r.created_at, comments: r.comments || 0, pinned: r.pinned };
+  return { id: r.id, category: r.category, origin: r.origin, title: t.title, excerpt: t.body.slice(0, 160), source_name: r.source_name, created_at: r.created_at, comments: r.comments || 0, pinned: r.pinned, photo: r.photo };
 };
-const SELECT = `SELECT a.*, (SELECT COUNT(*) FROM remarks c WHERE c.article_id=a.id) comments FROM articles a`;
+const SELECT = `SELECT a.*, (SELECT COUNT(*) FROM remarks c WHERE c.article_id=a.id) comments,
+  (SELECT id FROM photos p WHERE p.article_id=a.id ORDER BY pos LIMIT 1) photo FROM articles a`;
 
 async function api(req, env, ctx, url) {
   const path = url.pathname;
@@ -23,13 +24,23 @@ async function api(req, env, ctx, url) {
     if (origin && new URL(origin).host !== url.host) fail(403, 'forbidden');
     if (!(req.headers.get('content-type') || '').startsWith('application/json')) fail(415, 'bad_input');
     const raw = await req.text();
-    if (raw.length > 200000) fail(413, 'too_large');
+    if (raw.length > (path === '/api/admin/photos' ? 800000 : 200000)) fail(413, 'too_large');
     try { body = JSON.parse(raw || '{}') || {}; } catch { fail(400, 'bad_input'); }
   }
   await ensureSchema(env);
 
   if (path === '/api/login' && method === 'POST') return login(req, env, body);
   if (path === '/api/logout' && method === 'POST') return logout(req, env);
+
+  const ph = /^\/api\/photos\/([a-f0-9]{32})$/.exec(path);
+  if (ph && method === 'GET') {
+    const p = await env.DB.prepare('SELECT mime,data FROM photos WHERE id=?').bind(ph[1]).first();
+    if (!p) fail(404, 'not_found');
+    const bin = atob(p.data);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new Response(bytes, { headers: { 'content-type': p.mime, 'cache-control': 'public, max-age=86400', 'x-content-type-options': 'nosniff' } });
+  }
 
   const admin = await isAdmin(req, env);
   const lang = LANGS.includes(url.searchParams.get('lang')) ? url.searchParams.get('lang') : 'ja';
@@ -58,12 +69,13 @@ async function api(req, env, ctx, url) {
     const r = await env.DB.prepare('SELECT * FROM articles WHERE id=?').bind(m[1]).first();
     if (!r || (r.status !== 'published' && !admin)) fail(404, 'not_found');
     ctx.waitUntil(env.DB.prepare('UPDATE articles SET views=views+1 WHERE id=?').bind(r.id).run());
-    const [comments, likes] = await env.DB.batch([
+    const [comments, likes, photos] = await env.DB.batch([
       env.DB.prepare('SELECT id,parent_id,name,body,is_admin,created_at FROM remarks WHERE article_id=? ORDER BY created_at, id LIMIT 500').bind(r.id),
       env.DB.prepare('SELECT COUNT(*) likes, COALESCE(SUM(ip_hash=?2),0) liked FROM likes WHERE article_id=?1').bind(r.id, await ipHash(req, env)),
+      env.DB.prepare('SELECT id FROM photos WHERE article_id=? ORDER BY pos').bind(r.id),
     ]);
     const t = pick(JSON.parse(r.i18n), lang);
-    return json({ id: r.id, category: r.category, origin: r.origin, status: r.status, title: t.title, body: t.body, source_name: r.source_name, source_url: r.source_url, created_at: r.created_at, views: r.views + 1, ...likes.results[0], comments: comments.results });
+    return json({ id: r.id, category: r.category, origin: r.origin, status: r.status, title: t.title, body: t.body, source_name: r.source_name, source_url: r.source_url, created_at: r.created_at, views: r.views + 1, ...likes.results[0], comments: comments.results, photos: photos.results.map((p) => p.id) });
   }
 
   m = /^\/api\/articles\/(\d+)\/(comments|like)$/.exec(path);

@@ -5,7 +5,7 @@
   "compatibility_date": "2026-11-01",
   "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
   "d1_databases": [
-    { "binding": "DB", "database_name": "huaworld", "database_id": "1c1ac31e-ee33-41a1-ad15-58f5ed074f59" }
+    { "binding": "DB", "database_name": "huaworld", "database_id": "00000000-0000-0000-0000-000000000000" }
   ],
   "ai": { "binding": "AI" },
   "triggers": { "crons": ["0 * * * *"] },

@@ -1,4 +1,4 @@
-import { json, fail, clean, safeUrl, getSetting, setSetting } from './util.js';
+import { json, fail, now, randomHex, clean, safeUrl, getSetting, setSetting } from './util.js';
 import { LANGS, CATEGORIES, translate, writeArticle } from './ai.js';
 import { DEFAULT_SOURCES, DEFAULT_OPTIONS, runJob, insertArticle, fetchFeed } from './ingest.js';
 import { DEFAULT_SYMBOLS } from './market.js';
@@ -20,6 +20,17 @@ function articleInput(b) {
     keep: !!b.keep,
     pinned: !!b.pinned,
   };
+}
+
+// 只有管理员手动上传的照片；AI 抓取不会添加
+async function savePhotos(env, articleId, photos) {
+  if (!Array.isArray(photos)) return;
+  const ids = photos.filter((p) => /^[a-f0-9]{32}$/.test(p)).slice(0, 6);
+  await env.DB.batch([
+    env.DB.prepare('UPDATE photos SET article_id=NULL WHERE article_id=?').bind(articleId),
+    ...ids.map((p, i) => env.DB.prepare('UPDATE photos SET article_id=?, pos=? WHERE id=?').bind(articleId, i, p)),
+    env.DB.prepare('DELETE FROM photos WHERE article_id IS NULL AND created_at<?').bind(now() - 864e5),
+  ]);
 }
 
 export async function adminRoutes(req, env, path, body, url) {
@@ -65,6 +76,13 @@ export async function adminRoutes(req, env, path, body, url) {
       return json({ count: items.length, first: items[0]?.title || '' });
     } catch (e) { return json({ count: 0, first: e.message }); }
   }
+  if (path === '/api/admin/photos' && m === 'POST') {
+    const p = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(body.data || ''));
+    if (!p || p[2].length > 700000) fail(400, 'bad_input');
+    const pid = randomHex(16);
+    await env.DB.prepare('INSERT INTO photos(id,mime,data,created_at) VALUES(?,?,?,?)').bind(pid, p[1], p[2], now()).run();
+    return json({ id: pid });
+  }
   if (path === '/api/admin/run' && m === 'POST') return json(await runJob(env, 2));
 
   if (path === '/api/admin/translate' && m === 'POST') {
@@ -104,22 +122,25 @@ export async function adminRoutes(req, env, path, body, url) {
   if (path === '/api/admin/articles' && m === 'POST') {
     const a = articleInput(body);
     const row = await insertArticle(env, { ...a, origin: 'admin' });
+    await savePhotos(env, row.id, body.photos);
     return json({ id: row.id });
   }
   if (path.startsWith('/api/admin/articles/') && id) {
     if (m === 'GET') {
       const r = await env.DB.prepare('SELECT * FROM articles WHERE id=?').bind(id).first();
       if (!r) fail(404, 'not_found');
-      return json({ ...r, i18n: JSON.parse(r.i18n) });
+      const { results } = await env.DB.prepare('SELECT id FROM photos WHERE article_id=? ORDER BY pos').bind(id).all();
+      return json({ ...r, i18n: JSON.parse(r.i18n), photos: results.map((p) => p.id) });
     }
     if (m === 'PUT') {
       const a = articleInput(body);
       await env.DB.prepare('UPDATE articles SET category=?,i18n=?,source_name=?,source_url=?,status=?,keep=?,pinned=? WHERE id=?')
         .bind(a.category, JSON.stringify(a.i18n), a.source_name, a.url, a.status, a.keep ? 1 : 0, a.pinned ? 1 : 0, id).run();
+      await savePhotos(env, id, body.photos);
       return json({ id });
     }
     if (m === 'DELETE') {
-      await env.DB.batch(['DELETE FROM remarks WHERE article_id=?', 'DELETE FROM likes WHERE article_id=?', 'DELETE FROM articles WHERE id=?'].map((s) => env.DB.prepare(s).bind(id)));
+      await env.DB.batch(['DELETE FROM remarks WHERE article_id=?', 'DELETE FROM likes WHERE article_id=?', 'DELETE FROM photos WHERE article_id=?', 'DELETE FROM articles WHERE id=?'].map((s) => env.DB.prepare(s).bind(id)));
       return json({ ok: true });
     }
   }

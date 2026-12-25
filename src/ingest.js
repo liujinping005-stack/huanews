@@ -143,7 +143,9 @@ export async function cleanup(env) {
   await env.DB.batch([
     env.DB.prepare(`DELETE FROM remarks WHERE article_id IN (${stale})`).bind(old),
     env.DB.prepare(`DELETE FROM likes WHERE article_id IN (${stale})`).bind(old),
+    env.DB.prepare(`DELETE FROM photos WHERE article_id IN (${stale})`).bind(old),
     env.DB.prepare('DELETE FROM articles WHERE created_at<? AND keep=0').bind(old),
+    env.DB.prepare('DELETE FROM photos WHERE article_id IS NULL AND created_at<?').bind(t - 864e5),
     env.DB.prepare('DELETE FROM queue WHERE created_at<?').bind(t - 14 * 864e5),
     env.DB.prepare('DELETE FROM admin_sessions WHERE expires_at<?').bind(t),
     env.DB.prepare('DELETE FROM rate WHERE reset_at<?').bind(t),
