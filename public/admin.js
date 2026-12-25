@@ -119,7 +119,7 @@ function mountBanner(saved) {
   const slides = saved.slides.map((x) => ({ ...x }));
   let count = saved.count;
   const fill = () => { while (slides.length < count) slides.push(blank()); };
-  box.innerHTML = `<p class="note">显示在首页最上方。建议用横向照片（宽高约 21:9），手机上左右会裁掉一些。改完要点“保存轮播”。</p>
+  box.innerHTML = `<p class="note">显示在首页最上方。比例固定，建议尺寸 1920 × 730。其他比例的照片会完整显示，空出的部分为深色。改完要点“保存轮播”。</p>
     <div class="row"><div>${field('count', '总张数（1-20）', 'number', `id="bcount" value="${count}" min="1" max="20"`)}</div><div>${field('seconds', '几秒切换一张（2-60）', 'number', `id="bsec" value="${saved.seconds}" min="2" max="60"`)}</div></div>
     <label>一次选多张照片（按顺序填进空位）</label><input type="file" id="bmany" accept="image/*" multiple>
     <div id="slots"></div><div class="actions"><button type="button" class="primary" id="bsave">保存轮播</button></div>`;
