@@ -118,7 +118,6 @@ function showSlide(i) {
     if (im && !im.src) im.src = im.dataset.src;
   }
   $('#hero .track').style.transform = `translateX(-${slider.at * 100}%)`;
-  $('#hero').querySelectorAll('[data-dot]').forEach((d) => d.classList.toggle('on', Number(d.dataset.dot) === slider.at));
 }
 function playSlides() {
   clearInterval(slider.timer);
@@ -135,7 +134,7 @@ async function banner(home) {
     el.innerHTML = `<div class="track">${slides.map((s, i) => {
       const inner = `<img data-i="${i}" data-src="/api/photos/${esc(s.photo)}" alt="${esc(s.title)}">${s.title ? `<span class="cap">${esc(s.title)}</span>` : ''}`;
       return s.link ? `<a class="slide" href="${esc(s.link)}"${s.link.startsWith('#') ? '' : ' target="_blank" rel="noopener noreferrer"'}>${inner}</a>` : `<div class="slide">${inner}</div>`;
-    }).join('')}</div>${many ? `<button class="arrow prev" data-slide="-1" aria-label="previous">‹</button><button class="arrow next" data-slide="1" aria-label="next">›</button><div class="dots">${slides.map((_, i) => `<button data-dot="${i}" aria-label="${i + 1}"></button>`).join('')}</div>` : ''}`;
+    }).join('')}</div>${many ? `<button class="arrow prev" data-slide="-1" aria-label="previous">‹</button><button class="arrow next" data-slide="1" aria-label="next">›</button>` : ''}`;
     slider.at = 0;
     if (slides.length) { showSlide(0); playSlides(); }
   }
@@ -147,7 +146,7 @@ function setupSlider() {
   let swiped = false;
   el.addEventListener('click', (e) => {
     const b = e.target.closest('button');
-    if (b) { showSlide(b.dataset.slide ? slider.at + Number(b.dataset.slide) : Number(b.dataset.dot)); playSlides(); }
+    if (b) { showSlide(slider.at + Number(b.dataset.slide)); playSlides(); }
     else if (swiped) e.preventDefault(); // 滑动时不要误点链接
   });
   el.addEventListener('pointerenter', (e) => { slider.hover = e.pointerType === 'mouse'; });
