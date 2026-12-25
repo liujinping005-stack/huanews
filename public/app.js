@@ -1,5 +1,7 @@
 const LANGS = [['ja', '日本語'], ['zh-Hant', '繁體'], ['zh-Hans', '简体'], ['en', 'English']];
-const CATS = ['tech', 'uspol', 'jppol', 'twcn'];
+let allCats = []; // 栏目由后台设置
+const shownCats = () => allCats.filter((c) => !c.hidden && c.id !== 'other').map((c) => c.id);
+async function loadCats() { allCats = await api('/categories'); }
 const ZONES = [['beijing', 'Asia/Shanghai'], ['tokyo', 'Asia/Tokyo'], ['london', 'Europe/London'], ['newyork', 'America/New_York'], ['washington', 'America/New_York'], ['california', 'America/Los_Angeles']];
 const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* 忽略 */ } } };
 const guess = () => { const l = (navigator.language || '').toLowerCase(); return /^zh-(tw|hk|mo|hant)/.test(l) ? 'zh-Hant' : l.startsWith('zh') ? 'zh-Hans' : l.startsWith('en') ? 'en' : 'ja'; };
@@ -7,7 +9,7 @@ const S = { lang: store.get('lang') || guess(), tab: store.get('tab') || 'us', c
 const marks = () => { try { return JSON.parse(store.get('marks')) || []; } catch { return []; } };
 
 const $ = (s, el = document) => el.querySelector(s);
-const t = (k) => window.I18N[S.lang]?.[k] ?? k;
+const t = (k) => allCats.find((c) => c.id === k)?.names[S.lang] ?? window.I18N[S.lang]?.[k] ?? k;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const main = () => $('#main');
 const date = (ms) => new Intl.DateTimeFormat(S.lang, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(ms);
@@ -47,7 +49,7 @@ function chrome() {
   $('#langs').innerHTML = LANGS.map(([k, n]) => `<button data-lang="${k}" class="${k === S.lang ? 'on' : ''}">${n}</button>`).join('');
   const route = location.hash || '#/';
   const link = (h, label) => `<a href="${h}" class="${route === h ? 'on' : ''}">${label}</a>`;
-  $('#nav').innerHTML = link('#/', t('home')) + CATS.map((c) => link(`#/c/${c}`, t(c))).join('') + link('#/c/other', t('other'));
+  $('#nav').innerHTML = link('#/', t('home')) + shownCats().map((c) => link(`#/c/${c}`, esc(t(c)))).join('') + link('#/c/other', esc(t('other')));
   $('#account').innerHTML = `<a href="#/saved"><button>🔖 ${t('bookmarks')}</button></a>${S.admin ? `<a href="#/admin"><button class="primary">${t('admin')}</button></a>` : ''}`;
   $('#search input').placeholder = t('search');
   $('#search button').textContent = t('search');
@@ -160,18 +162,19 @@ function setupSlider() {
 }
 
 const meta = (a) => `<span class="meta">${date(a.created_at)}${a.source_name ? ' · ' + esc(a.source_name) : ''}${a.comments ? ` · 💬 ${a.comments}` : ''}</span>`;
-const item = (a, withExcerpt = true) => `<a class="item" href="#/a/${a.id}">${img(a.photo, 'thumb')}<span class="kicker">${t(a.category)}</span><h3>${esc(a.title)}</h3>${withExcerpt ? `<p>${esc(a.excerpt)}${a.excerpt.length >= 160 ? '…' : ''}</p>` : ''}${meta(a)}</a>`;
+const item = (a, withExcerpt = true) => `<a class="item" href="#/a/${a.id}">${img(a.photo, 'thumb')}<span class="kicker">${esc(t(a.category))}</span><h3>${esc(a.title)}</h3>${withExcerpt ? `<p>${esc(a.excerpt)}${a.excerpt.length >= 160 ? '…' : ''}</p>` : ''}${meta(a)}</a>`;
 const img = (id, cls) => (id ? `<img class="${cls}" src="/api/photos/${esc(id)}" alt="" loading="lazy">` : '');
 const empty = () => `<div class="empty">${t('empty')}</div>`;
 
 async function viewHome() {
   const lang = S.lang;
-  const [latest, ...byCat] = await Promise.all([api(`/articles?lang=${lang}`), ...CATS.map((c) => api(`/articles?lang=${lang}&cat=${c}`))]);
+  const cats = shownCats();
+  const [latest, ...byCat] = await Promise.all([api(`/articles?lang=${lang}`), ...cats.map((c) => api(`/articles?lang=${lang}&cat=${c}`))]);
   if (!latest.length) return (main().innerHTML = empty());
   const [first, ...rest] = latest;
-  main().innerHTML = `<div class="lead"><a href="#/a/${first.id}">${img(first.photo, 'hero')}<span class="kicker">${t(first.category)}</span><h2>${esc(first.title)}</h2><p>${esc(first.excerpt)}</p>${meta(first)}</a>
-    <div class="side">${rest.slice(0, 3).map((a) => `<article><a href="#/a/${a.id}"><span class="kicker">${t(a.category)}</span><h3>${esc(a.title)}</h3>${meta(a)}</a></article>`).join('')}</div></div>
-    <div class="cols">${CATS.map((c, i) => `<section class="sec"><h2><a href="#/c/${c}">${t(c)}</a><a href="#/c/${c}">${t('more')} ›</a></h2>${byCat[i].slice(0, 5).map((a, j) => item(a, j === 0)).join('') || empty()}</section>`).join('')}</div>`;
+  main().innerHTML = `<div class="lead"><a href="#/a/${first.id}">${img(first.photo, 'hero')}<span class="kicker">${esc(t(first.category))}</span><h2>${esc(first.title)}</h2><p>${esc(first.excerpt)}</p>${meta(first)}</a>
+    <div class="side">${rest.slice(0, 3).map((a) => `<article><a href="#/a/${a.id}"><span class="kicker">${esc(t(a.category))}</span><h3>${esc(a.title)}</h3>${meta(a)}</a></article>`).join('')}</div></div>
+    <div class="cols">${cats.map((c, i) => `<section class="sec"><h2><a href="#/c/${c}">${esc(t(c))}</a><a href="#/c/${c}">${t('more')} ›</a></h2>${byCat[i].slice(0, 5).map((a, j) => item(a, j === 0)).join('') || empty()}</section>`).join('')}</div>`;
 }
 
 async function viewList(query, title) {
@@ -193,7 +196,7 @@ async function viewArticle(id) {
     <button class="link" data-reply="${c.id}" data-name="${esc(c.name)}">${t('reply')}</button>${S.admin ? `<button class="link" data-del="${c.id}">${t('delete')}</button>` : ''}</div></div>`;
   const tops = a.comments.filter((c) => !c.parent_id);
   const saved = marks().includes(a.id);
-  main().innerHTML = `<article class="article"><span class="kicker">${t(a.category)}</span><h1>${esc(a.title)}</h1>
+  main().innerHTML = `<article class="article"><span class="kicker">${esc(t(a.category))}</span><h1>${esc(a.title)}</h1>
     <div class="meta">${date(a.created_at)}${a.source_name ? ' · ' + esc(a.source_name) : ''} · ${a.views} ${t('views')}${a.status !== 'published' ? ` · [${esc(a.status)}]` : ''}</div>
     ${a.photos.map((p) => img(p, 'photo')).join('')}
     <div class="body">${esc(a.body)}</div>
@@ -238,7 +241,7 @@ async function render() {
   banner(page === '');
   chrome();
   try {
-    if (page === 'c' && [...CATS, 'other'].includes(arg)) await viewList(`cat=${arg}`, t(arg));
+    if (page === 'c' && allCats.some((c) => c.id === arg)) await viewList(`cat=${arg}`, t(arg));
     else if (page === 's') { const q = decodeURIComponent(arg); await viewList(`q=${encodeURIComponent(q)}`, `${t('search')}: ${q}`); }
     else if (page === 'a') await viewArticle(Number(arg));
     else if (page === 'saved') await viewSaved();
@@ -260,6 +263,7 @@ async function start() {
   });
   $('#search').addEventListener('submit', (e) => { e.preventDefault(); const q = e.target.q.value.trim(); if (q) location.hash = `#/s/${encodeURIComponent(q)}`; });
   setupSlider();
+  try { await loadCats(); } catch (e) { toast(e.message); }
   try { S.admin = (await api('/me')).admin; } catch (e) { toast(e.message); }
   window.addEventListener('hashchange', () => { render(); scrollTo(0, 0); });
   render();

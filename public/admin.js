@@ -1,10 +1,10 @@
 // 管理后台（界面为中文，仅管理员可见；接口权限在服务器端校验）
-const ALLCATS = ['tech', 'uspol', 'jppol', 'twcn', 'other'];
-const catOptions = (sel) => ALLCATS.map((c) => `<option value="${c}" ${c === sel ? 'selected' : ''}>${t(c)}</option>`).join('');
+const allIds = () => allCats.map((c) => c.id);
+const catOptions = (sel) => allIds().map((c) => `<option value="${c}" ${c === sel ? 'selected' : ''}>${esc(t(c))}</option>`).join('');
 const STATUS = { published: '已发布', draft: '草稿', hidden: '隐藏' };
 const ORIGIN = { ai: 'AI抓取', x: 'X', admin: '手动' };
 
-const ADMIN_TABS = [['overview', '📊 概览'], ['banner', '🖼 顶部轮播'], ['about', '👤 創立者について'], ['news', '📰 新闻管理'], ['comments', '💬 评论管理'], ['import', '🔗 贴链接'], ['settings', '⚙️ 设置']];
+const ADMIN_TABS = [['overview', '📊 概览'], ['cats', '🗂 栏目管理'], ['banner', '🖼 顶部轮播'], ['about', '👤 創立者について'], ['news', '📰 新闻管理'], ['comments', '💬 评论管理'], ['import', '🔗 贴链接'], ['settings', '⚙️ 设置']];
 
 function viewLogin() {
   main().innerHTML = `<div class="panel"><h2>管理员登录</h2><form id="login">${field('password', '管理员密码', 'password', 'required autocomplete="current-password"')}<button class="primary full">进入管理界面</button></form></div>`;
@@ -13,7 +13,9 @@ function viewLogin() {
 
 async function viewAdmin(tab = location.hash.split('/')[2] || 'overview') {
   if (!S.admin) return viewLogin();
-  const [st, arts, comments, bn, about] = await Promise.all([api('/admin/status'), api('/admin/articles'), api('/admin/comments'), api('/admin/banner'), api('/admin/about')]);
+  const [st, arts, comments, bn, about, cats] = await Promise.all([api('/admin/status'), api('/admin/articles'), api('/admin/comments'), api('/admin/banner'), api('/admin/about'), api('/admin/categories')]);
+  allCats = cats;
+  const activeIds = cats.filter((x) => !x.hidden).map((x) => x.id);
   const c = st.config, o = st.options;
   const ok = (v) => (v ? `✅ ${v === true ? '已设置' : esc(v)}` : '❌ 未设置');
   const symbolText = Object.entries(st.symbols).map(([k, list]) => `[${k}]\n${list.map((x) => x.join(', ')).join('\n')}`).join('\n\n');
@@ -25,10 +27,11 @@ async function viewAdmin(tab = location.hash.split('/')[2] || 'overview') {
     <p>X接口：${ok(c.x)}　AI：${ok(c.ai)}</p>
     <div class="note">${st.lastRun ? `上次运行 ${date(st.lastRun.at)}<br>X：${esc(st.lastRun.x || '-')}<br>RSS：${esc(st.lastRun.rss || '-')}<br>生成：${st.lastRun.ai?.made ?? 0} 篇 ${esc((st.lastRun.ai?.errors || []).join('; '))}` : '还没有运行过。每小时整点起自动抓取。'}</div>
     <h3>抓取数量</h3><p class="meta">每个栏目每次抓几篇（0 = 不抓，最多 15）。每小时自动抓取也按这个数量，点下面任一按钮都会保存。</p>
-    <form id="counts"><div class="counts">${ALLCATS.map((k) => `<div>${field(`n_${k}`, t(k), 'number', `value="${o.counts[k]}" min="0" max="15" required`)}</div>`).join('')}</div>
+    <form id="counts"><div class="counts">${allIds().map((k) => `<div>${field(`n_${k}`, esc(t(k)), 'number', `value="${o.counts[k]}" min="0" max="15" required`)}</div>`).join('')}</div>
     ${field('dailyCap', '每天最多生成篇数（控制 AI 费用）', 'number', `value="${o.dailyCap}" min="0" max="2000" required`)}<p class="meta" id="estimate"></p>
     <div class="actions"><button>保存数量</button><button type="button" id="run" class="primary">立即抓取一次</button></div></form>
     ${storageBlock(st.storage)}</div>
+  <div class="panel wide" data-pane="cats"><h2>栏目管理</h2><div id="cats"></div></div>
   <div class="panel wide" data-pane="banner"><h2>顶部轮播</h2><div id="banner"></div></div>
   <div class="panel wide" data-pane="about"><h2>創立者について</h2><div id="aboutEditor"></div></div>
   <div class="panel wide" data-pane="import"><h2>贴链接生成新闻</h2><p class="meta">把 X 帖子链接贴进来（或直接贴文字），AI 写成四种语言的草稿。不需要付费的 X 接口。</p>
@@ -36,7 +39,7 @@ async function viewAdmin(tab = location.hash.split('/')[2] || 'overview') {
   <div class="panel wide" data-pane="news"><h2>新闻管理</h2><div class="scroll"><table>${arts.map((a) => `<tr><td>${date(a.created_at)}</td><td>${ORIGIN[a.origin] || ''}</td><td><a href="#/a/${a.id}">${esc((a.i18n['zh-Hans'] || a.i18n.ja || Object.values(a.i18n)[0]).title)}</a></td><td>${STATUS[a.status]}${a.pinned ? ' 📌' : ''}</td><td><a href="#/edit/${a.id}"><button>编辑</button></a></td></tr>`).join('') || '<tr><td>暂无</td></tr>'}</table></div></div>
   <div class="panel wide" data-pane="settings"><h2>设置</h2><form id="settings">
     ${check('xEnabled', '抓取我的 X 转发')}${check('rssEnabled', 'AI 自动抓新闻')}${check('autoPublish', '自动上架（取消则先存草稿）')}
-    <label>新闻源（每行：栏目代码 | 名称 | RSS网址；代码 tech uspol jppol twcn other）</label><textarea name="sources" rows="9" wrap="off">${esc(sourceText)}</textarea>
+    <label>新闻源（每行：栏目代码 | 名称 | RSS网址；代码 ${cats.map((x) => `${x.id}=${esc(t(x.id))}`).join('　')}）</label><textarea name="sources" rows="9" wrap="off">${esc(sourceText)}</textarea>
     <p class="row"><input id="testurl" placeholder="测试一个 RSS 网址"><button type="button" id="test">测试</button></p>
     <label>行情列表（代码用 Yahoo Finance 写法，每组最多12个）</label><textarea name="symbols" rows="12">${esc(symbolText)}</textarea>
     <p><button class="primary">保存设置</button></p></form></div>
@@ -45,10 +48,10 @@ async function viewAdmin(tab = location.hash.split('/')[2] || 'overview') {
   $('#main').querySelectorAll('[data-pane]').forEach((p) => { p.hidden = p.dataset.pane !== tab; });
   $('#logout').addEventListener('click', guard(async () => { await api('/logout', 'POST'); S.admin = false; location.hash = '#/'; }));
   const form = $('#counts');
-  const readCounts = () => ({ counts: Object.fromEntries(ALLCATS.map((k) => [k, Number(form[`n_${k}`].value) || 0])), dailyCap: Number(form.dailyCap.value) || 0 });
+  const readCounts = () => ({ counts: Object.fromEntries(allIds().map((k) => [k, Number(form[`n_${k}`].value) || 0])), dailyCap: Number(form.dailyCap.value) || 0 });
   const estimate = () => {
     const { counts, dailyCap } = readCounts();
-    const hour = Object.values(counts).reduce((a, b) => a + b, 0);
+    const hour = activeIds.reduce((a, k) => a + (counts[k] || 0), 0);
     const day = Math.min(hour * 24, dailyCap);
     $('#estimate').textContent = `每小时最多 ${hour} 篇，每天最多 ${day} 篇。${day > 280 ? '超过 Workers AI 免费额度（估计每天约 280 篇），需要付费版。' : '估计在 Workers AI 免费额度内。'}`;
   };
@@ -60,13 +63,14 @@ async function viewAdmin(tab = location.hash.split('/')[2] || 'overview') {
     return true;
   };
   form.addEventListener('submit', (e) => { e.preventDefault(); guard(async () => { if (await saveCounts()) toast(t('saved')); })(); });
+  mountCats(cats);
   mountBanner(bn);
   mountAbout(about);
   $('#run').addEventListener('click', guard(async (e) => {
     const b = e.target;
     if (!(await saveCounts())) return;
     b.disabled = true;
-    const steps = ['x', ...ALLCATS, 'write'];
+    const steps = ['x', ...activeIds, 'write'];
     try {
       for (let i = 0; i < steps.length; i++) {
         b.textContent = `抓取中… ${i + 1}/${steps.length}`;
@@ -100,6 +104,60 @@ async function viewAdmin(tab = location.hash.split('/')[2] || 'overview') {
     toast(t('saved'));
   });
   $('#main').querySelectorAll('[data-rm]').forEach((b) => b.addEventListener('click', guard(async () => { if (!confirm(t('confirm'))) return; await api(`/comments/${b.dataset.rm}`, 'DELETE'); await viewAdmin('comments'); })));
+}
+
+const REGION_NAMES = { ja: '日本（日语新闻）', 'zh-TW': '台湾（繁体新闻）', 'zh-CN': '中国大陆（简体新闻）', en: '美国（英语新闻）' };
+
+function mountCats(saved) {
+  const box = $('#cats');
+  const list = saved.map((c) => ({ ...c, names: { ...c.names } }));
+  const card = (c, i) => `<div class="ab-card" data-i="${i}"><div class="ab-head"><b>${esc(c.names['zh-Hans'] || '新栏目')}</b><span>
+    <button type="button" data-move="-1" ${i ? '' : 'disabled'}>↑ 上移</button><button type="button" data-move="1" ${i < list.length - 1 ? '' : 'disabled'}>↓ 下移</button>${c.id === 'other' ? '' : '<button type="button" class="danger" data-drop>删除</button>'}</span></div>
+    <label>名称（中文）</label><input data-name="zh-Hans" maxlength="30" value="${esc(c.names['zh-Hans'])}" placeholder="例如：体育">
+    <details><summary class="meta">其他语言的名称（空着会自动翻译）</summary>${LANGS.filter(([k]) => k !== 'zh-Hans').map(([k, n]) => `<label>${n}</label><input data-name="${k}" maxlength="30" value="${esc(c.names[k])}">`).join('')}</details>
+    <label>自动抓取的关键词（可空，空着就只能手动发新闻）</label><input data-k="keyword" maxlength="100" value="${esc(c.keyword)}" placeholder="例如：野球 OR サッカー">
+    <label>去哪里搜</label><select data-k="region">${Object.entries(REGION_NAMES).map(([k, n]) => `<option value="${k}" ${c.region === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
+    ${c.id === 'other' ? '' : `<p><label class="inline"><input type="checkbox" data-hidden ${c.hidden ? 'checked' : ''}>隐藏（导航和首页不显示，也不抓取）</label></p>`}</div>`;
+  const draw = () => {
+    box.innerHTML = `<p class="note">添加、改名、排序后，点下面的“保存栏目”才生效。填了关键词的栏目会每小时自动抓取，篇数在“概览 → 抓取数量”里设。关键词的语言要和“去哪里搜”一致。</p>
+      ${list.map(card).join('')}<div class="actions"><button type="button" data-add>＋ 添加栏目</button><button type="button" class="primary" data-save>保存栏目</button></div>`;
+  };
+  draw();
+  const at = (el) => list[Number(el.closest('[data-i]').dataset.i)];
+  box.oninput = (e) => {
+    const el = e.target;
+    if (el.dataset.name) {
+      const c = at(el);
+      // 改了中文名，其他语言重新自动翻译
+      if (el.dataset.name === 'zh-Hans') el.closest('[data-i]').querySelectorAll('details input').forEach((x) => { x.value = ''; c.names[x.dataset.name] = ''; });
+      c.names[el.dataset.name] = el.value;
+    }
+    if (el.dataset.k) at(el)[el.dataset.k] = el.value;
+    if ('hidden' in el.dataset) at(el).hidden = el.checked;
+  };
+  box.onclick = guard(async (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if ('add' in b.dataset) {
+      if (list.length >= 20) return toast('最多 20 个栏目');
+      list.splice(list.findIndex((c) => c.id === 'other'), 0, { id: '', names: { ja: '', 'zh-Hant': '', 'zh-Hans': '', en: '' }, keyword: '', region: 'ja', hidden: false });
+      draw();
+      box.querySelectorAll('[data-name="zh-Hans"]')[list.findIndex((c) => c.id === 'other') - 1].focus();
+    } else if ('drop' in b.dataset) {
+      const c = at(b);
+      if (c.id && !confirm(`删除栏目“${c.names['zh-Hans']}”？里面的新闻会移到“其他”，点“保存栏目”后生效。`)) return;
+      list.splice(list.indexOf(c), 1); draw();
+    } else if (b.dataset.move) {
+      const i = list.indexOf(at(b)), j = i + Number(b.dataset.move);
+      [list[i], list[j]] = [list[j], list[i]]; draw();
+    } else if ('save' in b.dataset) {
+      if (list.some((c) => !Object.values(c.names).some((n) => n.trim()))) return toast('有栏目还没填名称');
+      b.disabled = true; b.textContent = '保存中…';
+      try { await api('/admin/categories', 'PUT', { list }); } catch (err) { b.disabled = false; b.textContent = '保存栏目'; throw err; }
+      await loadCats(); chrome(); await viewAdmin('cats');
+      toast(t('saved'));
+    }
+  });
 }
 
 const mb = (n) => `${(n / 1048576).toFixed(n < 10485760 ? 2 : 1)} MB`;

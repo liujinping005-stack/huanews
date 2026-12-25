@@ -1,5 +1,6 @@
 import { now, clean, safeUrl, getSetting, setSetting } from './util.js';
-import { writeArticle, CATEGORIES } from './ai.js';
+import { writeArticle } from './ai.js';
+import { getCategories, activeCategories, keywordSource } from './categories.js';
 
 export const DEFAULT_SOURCES = [
   { category: 'tech', name: 'ITmedia', url: 'https://rss.itmedia.co.jp/rss/2.0/news_bursts.xml' },
@@ -22,7 +23,7 @@ export async function getOptions(env) {
   const saved = await getSetting(env, 'options', {});
   if (!('counts' in saved) && !('perCategory' in saved)) delete saved.dailyCap; // 旧版保存的每日 40 篇上限不再沿用
   const each = saved.perCategory ?? 5;
-  const counts = { ...Object.fromEntries(CATEGORIES.map((c) => [c, each])), ...saved.counts };
+  const counts = { ...Object.fromEntries((await getCategories(env)).map((c) => [c.id, each])), ...saved.counts };
   delete saved.perRun;
   delete saved.perCategory;
   return { ...DEFAULT_OPTIONS, ...saved, counts };
@@ -124,6 +125,8 @@ export async function collectCategory(env, category, opts) {
   const want = opts.counts[category] ?? 0;
   if (!want) return `${category}: 不抓`;
   const sources = (await getSetting(env, 'sources', DEFAULT_SOURCES)).filter((s) => s.category === category);
+  const extra = (await getCategories(env)).find((c) => c.id === category);
+  if (extra?.keyword) sources.push(keywordSource(extra));
   if (!sources.length) return `${category}: 没有新闻源`;
   const failed = [];
   const lists = await Promise.all(sources.map(async (s) => {
@@ -178,8 +181,9 @@ export async function processQueue(env, max, opts) {
   const { results } = await env.DB.prepare(
     `UPDATE queue SET state=?1 WHERE key IN (SELECT key FROM queue WHERE state='new' AND tries<3 ORDER BY (origin='x') DESC, created_at, key LIMIT ?2) RETURNING *`)
     .bind(`w${now()}`, room).all();
+  const categories = await getCategories(env);
   const written = await Promise.all(results.map(async (item) => {
-    try { return { item, art: await writeArticle(env, item) }; } catch (e) { return { item, error: e.message }; }
+    try { return { item, art: await writeArticle(env, item, categories) }; } catch (e) { return { item, error: e.message }; }
   }));
   let made = 0;
   const errors = [];
@@ -249,8 +253,9 @@ export async function tick(env, time) {
   if (slot === 0) {
     try { await cleanup(env); } catch (e) { report.cleanup = e.message; }
     report.x = await runX(env, opts);
-  } else if (slot <= CATEGORIES.length) {
-    await runCategory(env, CATEGORIES[slot - 1], opts, report);
+  } else {
+    const category = (await activeCategories(env))[slot - 1];
+    if (category) await runCategory(env, category.id, opts, report);
   }
   await runWrite(env, opts, report);
   if (JSON.stringify(report) !== before) await setSetting(env, 'last_run', report);
@@ -262,7 +267,7 @@ export async function runStep(env, step) {
   const saved = await getSetting(env, 'last_run', null);
   const report = step === 'x' || !saved?.ai ? newReport() : saved;
   if (step === 'x') report.x = await runX(env, opts);
-  else if (CATEGORIES.includes(step)) await runCategory(env, step, opts, report);
+  else if ((await activeCategories(env)).some((c) => c.id === step)) await runCategory(env, step, opts, report);
   else await runWrite(env, opts, report);
   await setSetting(env, 'last_run', report);
   return report;

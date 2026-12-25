@@ -1,11 +1,12 @@
 import { json, fail, now, randomHex, clean, safeUrl, getSetting, setSetting } from './util.js';
-import { LANGS, CATEGORIES, translate, writeArticle } from './ai.js';
+import { LANGS, translate, writeArticle } from './ai.js';
+import { getCategories, saveCategories } from './categories.js';
 import { DEFAULT_SOURCES, getOptions, runStep, MAX_PER_CATEGORY, insertArticle, fetchFeed } from './ingest.js';
 import { DEFAULT_SYMBOLS } from './market.js';
 import { getBanner, saveBanner } from './banner.js';
 import { getAbout, saveAbout } from './about.js';
 
-function articleInput(b) {
+function articleInput(b, ids) {
   const i18n = {};
   for (const l of LANGS) {
     const title = clean(b.i18n?.[l]?.title, 200);
@@ -15,7 +16,7 @@ function articleInput(b) {
   if (!Object.keys(i18n).length) fail(400, 'bad_input');
   return {
     i18n,
-    category: CATEGORIES.includes(b.category) ? b.category : 'other',
+    category: ids.includes(b.category) ? b.category : 'other',
     status: ['draft', 'hidden'].includes(b.status) ? b.status : 'published',
     source_name: clean(b.source_name, 100),
     url: safeUrl(clean(b.source_url, 500)),
@@ -69,6 +70,11 @@ async function purge(env, before) {
 export async function adminRoutes(req, env, path, body, url) {
   const m = req.method;
   const id = Number(path.split('/')[4]) || 0;
+  const categories = await getCategories(env);
+  const ids = categories.map((c) => c.id);
+
+  if (path === '/api/admin/categories' && m === 'GET') return json(categories);
+  if (path === '/api/admin/categories' && m === 'PUT') return json(await saveCategories(env, body));
 
   if (path === '/api/admin/status') {
     return json({
@@ -76,7 +82,7 @@ export async function adminRoutes(req, env, path, body, url) {
         x: !!env.X_BEARER_TOKEN, ai: env.ANTHROPIC_API_KEY ? 'Claude API' : env.AI ? 'Workers AI' : null,
       },
       lastRun: await getSetting(env, 'last_run', null),
-      sources: await getSetting(env, 'sources', DEFAULT_SOURCES),
+      sources: (await getSetting(env, 'sources', DEFAULT_SOURCES)).filter((s) => ids.includes(s.category)),
       symbols: await getSetting(env, 'symbols', DEFAULT_SYMBOLS),
       counts: await env.DB.prepare("SELECT (SELECT COUNT(*) FROM articles WHERE status='published') published, (SELECT COUNT(*) FROM articles WHERE status='draft') drafts, (SELECT COUNT(*) FROM remarks) comments").first(),
       options: await getOptions(env),
@@ -92,7 +98,7 @@ export async function adminRoutes(req, env, path, body, url) {
   if (path === '/api/admin/settings' && m === 'PUT') {
     if (Array.isArray(body.sources)) {
       await setSetting(env, 'sources', body.sources.slice(0, 30)
-        .map((s) => ({ category: CATEGORIES.includes(s.category) ? s.category : 'other', name: clean(s.name, 60), url: safeUrl(clean(s.url, 500)) }))
+        .map((s) => ({ category: ids.includes(s.category) ? s.category : 'other', name: clean(s.name, 60), url: safeUrl(clean(s.url, 500)) }))
         .filter((s) => s.url));
     }
     if (body.symbols) {
@@ -104,7 +110,7 @@ export async function adminRoutes(req, env, path, body, url) {
       const o = body.options;
       const next = await getOptions(env); // 只改传来的项，其他保持原样
       if ('dailyCap' in o) next.dailyCap = Math.min(2000, Math.max(0, Number(o.dailyCap) || 0));
-      if (o.counts) for (const c of CATEGORIES) if (c in o.counts) next.counts[c] = Math.min(MAX_PER_CATEGORY, Math.max(0, Math.round(Number(o.counts[c])) || 0));
+      if (o.counts) for (const c of ids) if (c in o.counts) next.counts[c] = Math.min(MAX_PER_CATEGORY, Math.max(0, Math.round(Number(o.counts[c])) || 0));
       for (const k of ['autoPublish', 'rssEnabled', 'xEnabled']) if (k in o) next[k] = !!o[k];
       await setSetting(env, 'options', next);
     }
@@ -148,7 +154,7 @@ export async function adminRoutes(req, env, path, body, url) {
     }
     if (!text) fail(400, 'no_text');
     let art;
-    try { art = await writeArticle(env, { title: '', body: text, source_name: source || link, category: CATEGORIES.includes(body.category) ? body.category : '' }); }
+    try { art = await writeArticle(env, { title: '', body: text, source_name: source || link, category: ids.includes(body.category) ? body.category : '' }, categories); }
     catch (e) { console.log(e.message); fail(502, 'ai_failed'); }
     const row = await insertArticle(env, { ...art, origin: 'x', source_name: source, url: link, status: 'draft' });
     return json({ id: row.id });
@@ -160,7 +166,7 @@ export async function adminRoutes(req, env, path, body, url) {
     return json(results.map((r) => ({ ...r, i18n: JSON.parse(r.i18n) })));
   }
   if (path === '/api/admin/articles' && m === 'POST') {
-    const a = articleInput(body);
+    const a = articleInput(body, ids);
     const row = await insertArticle(env, { ...a, origin: 'admin' });
     await savePhotos(env, row.id, body.photos);
     return json({ id: row.id });
@@ -173,7 +179,7 @@ export async function adminRoutes(req, env, path, body, url) {
       return json({ ...r, i18n: JSON.parse(r.i18n), photos: results.map((p) => p.id) });
     }
     if (m === 'PUT') {
-      const a = articleInput(body);
+      const a = articleInput(body, ids);
       await env.DB.prepare('UPDATE articles SET category=?,i18n=?,source_name=?,source_url=?,status=?,keep=?,pinned=? WHERE id=?')
         .bind(a.category, JSON.stringify(a.i18n), a.source_name, a.url, a.status, a.keep ? 1 : 0, a.pinned ? 1 : 0, id).run();
       await savePhotos(env, id, body.photos);
