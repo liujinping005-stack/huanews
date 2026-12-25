@@ -8,7 +8,7 @@
     { "binding": "DB", "database_name": "huaworld", "database_id": "1c1ac31e-ee33-41a1-ad15-58f5ed074f59" }
   ],
   "ai": { "binding": "AI" },
-  "triggers": { "crons": ["0 * * * *"] },
+  "triggers": { "crons": ["*/2 * * * *"] },
   "observability": { "enabled": true },
   "vars": {
     "SITE_NAME": "華洋通信社 HUA WORLD PRESS",

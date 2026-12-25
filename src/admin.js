@@ -1,6 +1,6 @@
 import { json, fail, now, randomHex, clean, safeUrl, getSetting, setSetting } from './util.js';
 import { LANGS, CATEGORIES, translate, writeArticle } from './ai.js';
-import { DEFAULT_SOURCES, DEFAULT_OPTIONS, runJob, insertArticle, fetchFeed } from './ingest.js';
+import { DEFAULT_SOURCES, getOptions, runStep, insertArticle, fetchFeed } from './ingest.js';
 import { DEFAULT_SYMBOLS } from './market.js';
 
 function articleInput(b) {
@@ -33,6 +33,37 @@ async function savePhotos(env, articleId, photos) {
   ]);
 }
 
+const SPANS = { day: 864e5, week: 7 * 864e5, month: 30 * 864e5 };
+
+async function storage(env) {
+  const size = await env.DB.prepare('SELECT 1').run();
+  const row = await env.DB.prepare(
+    'SELECT (SELECT COUNT(*) FROM articles) articles, (SELECT COUNT(*) FROM articles WHERE keep=1) kept, (SELECT COALESCE(SUM(LENGTH(data)),0) FROM photos) photoBytes, (SELECT MIN(created_at) FROM articles) oldest, (SELECT MAX(created_at) FROM articles) newest').first();
+  return { bytes: size.meta?.size_after || 0, ...row };
+}
+
+// 从最旧的一条往后数 1 天 / 1 周 / 30 天；勾了「永久保存」的不算在内
+async function purgePlan(env, range) {
+  if (!Object.hasOwn(SPANS, range)) fail(400, 'bad_input');
+  const first = (await env.DB.prepare('SELECT created_at t FROM articles WHERE keep=0 ORDER BY created_at LIMIT 1').first())?.t;
+  if (first == null) return { count: 0 };
+  const before = first + SPANS[range];
+  const { n, last } = await env.DB.prepare('SELECT COUNT(*) n, MAX(created_at) last FROM articles WHERE created_at<? AND keep=0').bind(before).first();
+  return { count: n, from: first, to: last, before };
+}
+
+async function purge(env, before) {
+  if (!Number.isFinite(before) || before <= 0) fail(400, 'bad_input');
+  const ids = 'SELECT id FROM articles WHERE created_at<?1 AND keep=0';
+  const res = await env.DB.batch([
+    env.DB.prepare(`DELETE FROM remarks WHERE article_id IN (${ids})`).bind(before),
+    env.DB.prepare(`DELETE FROM likes WHERE article_id IN (${ids})`).bind(before),
+    env.DB.prepare(`DELETE FROM photos WHERE article_id IN (${ids})`).bind(before),
+    env.DB.prepare('DELETE FROM articles WHERE created_at<?1 AND keep=0').bind(before),
+  ]);
+  return { deleted: res[3].meta.changes };
+}
+
 export async function adminRoutes(req, env, path, body, url) {
   const m = req.method;
   const id = Number(path.split('/')[4]) || 0;
@@ -46,9 +77,12 @@ export async function adminRoutes(req, env, path, body, url) {
       sources: await getSetting(env, 'sources', DEFAULT_SOURCES),
       symbols: await getSetting(env, 'symbols', DEFAULT_SYMBOLS),
       counts: await env.DB.prepare("SELECT (SELECT COUNT(*) FROM articles WHERE status='published') published, (SELECT COUNT(*) FROM articles WHERE status='draft') drafts, (SELECT COUNT(*) FROM remarks) comments").first(),
-      options: { ...DEFAULT_OPTIONS, ...(await getSetting(env, 'options', {})) },
+      options: await getOptions(env),
+      storage: await storage(env),
     });
   }
+  if (path === '/api/admin/purge' && m === 'GET') return json(await purgePlan(env, url.searchParams.get('range')));
+  if (path === '/api/admin/purge' && m === 'POST') return json(await purge(env, Number(body.before)));
   if (path === '/api/admin/settings' && m === 'PUT') {
     if (Array.isArray(body.sources)) {
       await setSetting(env, 'sources', body.sources.slice(0, 30)
@@ -63,8 +97,8 @@ export async function adminRoutes(req, env, path, body, url) {
     if (body.options) {
       const o = body.options;
       await setSetting(env, 'options', {
-        dailyCap: Math.min(300, Math.max(0, Number(o.dailyCap) || 0)),
-        perRun: Math.min(6, Math.max(1, Number(o.perRun) || 1)),
+        dailyCap: Math.min(1500, Math.max(0, Number(o.dailyCap) || 0)),
+        perCategory: Math.min(8, Math.max(1, Number(o.perCategory) || 5)),
         autoPublish: !!o.autoPublish, rssEnabled: !!o.rssEnabled, xEnabled: !!o.xEnabled,
       });
     }
@@ -83,7 +117,7 @@ export async function adminRoutes(req, env, path, body, url) {
     await env.DB.prepare('INSERT INTO photos(id,mime,data,created_at) VALUES(?,?,?,?)').bind(pid, p[1], p[2], now()).run();
     return json({ id: pid });
   }
-  if (path === '/api/admin/run' && m === 'POST') return json(await runJob(env, 2));
+  if (path === '/api/admin/run' && m === 'POST') return json(await runStep(env, String(body.step || '')));
 
   if (path === '/api/admin/translate' && m === 'POST') {
     const from = LANGS.includes(body.from) ? body.from : 'ja';

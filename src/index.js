@@ -2,7 +2,7 @@ import { json, fail, HttpError, now, clean } from './util.js';
 import { ensureSchema } from './schema.js';
 import { isAdmin, login, logout, limit, ipHash } from './auth.js';
 import { adminRoutes } from './admin.js';
-import { runJob } from './ingest.js';
+import { tick } from './ingest.js';
 import { market } from './market.js';
 import { LANGS, CATEGORIES } from './ai.js';
 
@@ -126,6 +126,6 @@ export default {
   },
   async scheduled(event, env, ctx) {
     await ensureSchema(env);
-    ctx.waitUntil(runJob(env));
+    ctx.waitUntil(tick(env, event.scheduledTime));
   },
 };

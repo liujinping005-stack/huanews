@@ -6,9 +6,12 @@ const SQL = [
   `CREATE INDEX IF NOT EXISTS idx_articles ON articles(status, category, created_at DESC)`,
   `CREATE INDEX IF NOT EXISTS idx_articles_feed ON articles(status, pinned, created_at)`,
   `CREATE INDEX IF NOT EXISTS idx_articles_cat ON articles(status, category, pinned, created_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_articles_time ON articles(created_at)`,
   `CREATE TABLE IF NOT EXISTS photos (id TEXT PRIMARY KEY, article_id INTEGER, pos INTEGER DEFAULT 0, mime TEXT NOT NULL, data TEXT NOT NULL, created_at INTEGER NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS idx_photos ON photos(article_id, pos)`,
   `CREATE TABLE IF NOT EXISTS queue (key TEXT PRIMARY KEY, origin TEXT, category TEXT, title TEXT, body TEXT, source_name TEXT, url TEXT, state TEXT DEFAULT 'new', tries INTEGER DEFAULT 0, created_at INTEGER NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS idx_queue_state ON queue(state, created_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_queue_time ON queue(created_at)`,
   `CREATE TABLE IF NOT EXISTS remarks (id INTEGER PRIMARY KEY AUTOINCREMENT, article_id INTEGER NOT NULL, name TEXT NOT NULL, parent_id INTEGER, body TEXT NOT NULL, is_admin INTEGER DEFAULT 0, ip_hash TEXT, created_at INTEGER NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS idx_remarks ON remarks(article_id)`,
   `CREATE TABLE IF NOT EXISTS likes (article_id INTEGER NOT NULL, ip_hash TEXT NOT NULL, PRIMARY KEY(article_id,ip_hash))`,
@@ -17,7 +20,7 @@ const SQL = [
 let ready = false;
 export async function ensureSchema(env) {
   if (ready) return;
-  const t = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='photos'").first();
+  const t = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='index' AND name='idx_queue_time'").first();
   if (!t) await env.DB.batch(SQL.map((s) => env.DB.prepare(s)));
   ready = true;
 }

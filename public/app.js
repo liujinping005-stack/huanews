@@ -3,7 +3,7 @@ const CATS = ['tech', 'uspol', 'jppol', 'twcn'];
 const ZONES = [['beijing', 'Asia/Shanghai'], ['tokyo', 'Asia/Tokyo'], ['london', 'Europe/London'], ['newyork', 'America/New_York'], ['washington', 'America/New_York'], ['california', 'America/Los_Angeles']];
 const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* 忽略 */ } } };
 const guess = () => { const l = (navigator.language || '').toLowerCase(); return /^zh-(tw|hk|mo|hant)/.test(l) ? 'zh-Hant' : l.startsWith('zh') ? 'zh-Hans' : l.startsWith('en') ? 'en' : 'ja'; };
-const S = { lang: store.get('lang') || guess(), tab: store.get('tab') || 'us', colors: store.get('colors') || 'red', admin: false };
+const S = { lang: store.get('lang') || guess(), tab: store.get('tab') || 'us', colors: store.get('colors') || 'red', auto: store.get('auto') !== 'off', admin: false };
 const marks = () => { try { return JSON.parse(store.get('marks')) || []; } catch { return []; } };
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -51,7 +51,7 @@ function chrome() {
   $('#account').innerHTML = `<a href="#/saved"><button>🔖 ${t('bookmarks')}</button></a>${S.admin ? `<a href="#/admin"><button class="primary">${t('admin')}</button></a>` : ''}`;
   $('#search input').placeholder = t('search');
   $('#search button').textContent = t('search');
-  $('#foot').innerHTML = `© ${new Date().getFullYear()} 華洋通信社 HUA WORLD PRESS<br>${t('retain')}`;
+  $('#foot').innerHTML = `© ${new Date().getFullYear()} 華洋通信社 HUA WORLD PRESS`;
   clocks();
   quotes();
 }
@@ -67,14 +67,28 @@ function spark(q) {
 }
 const num = (n) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+const MARKETS = ['us', 'jp', 'tw', 'cn'];
+const ROTATE_MS = 4000;
+const cache = {}; // 每组行情缓存 5 分钟，轮换时不重复请求
+let holdUntil = 0;
+let hovering = false;
+
+async function loadMarket(tab) {
+  const hit = cache[tab];
+  if (hit && Date.now() - hit.at < 5 * 60000) return hit.list;
+  const list = await api(`/market?tab=${tab}`);
+  cache[tab] = { at: Date.now(), list };
+  return list;
+}
+
 let quoteSeq = 0;
 async function quotes() {
   const seq = ++quoteSeq;
-  $('#tabs').innerHTML = ['us', 'jp', 'tw', 'cn'].map((k) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${t(k)}</button>`).join('')
-    + `<button class="color" data-colors>${t(S.colors === 'red' ? 'colorRed' : 'colorGreen')}</button>`;
+  $('#tabs').innerHTML = MARKETS.map((k) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${t(k)}</button>`).join('')
+    + `<button class="color" data-auto>${S.auto ? '⏸' : '▶'} 4s</button><button class="color second" data-colors>${t(S.colors === 'red' ? 'colorRed' : 'colorGreen')}</button>`;
   $('#mnote').textContent = t('mnote');
   try {
-    const list = await api(`/market?tab=${S.tab}`);
+    const list = await loadMarket(S.tab);
     if (seq !== quoteSeq) return;
     $('#quotes').innerHTML = list.map(({ symbol, name, quote }) => {
       if (!quote || quote.price == null) return `<div class="q"><h4>${esc(name)}</h4><div class="p">—</div><div class="c">${t('nodata')}</div><svg></svg></div>`;
@@ -83,7 +97,14 @@ async function quotes() {
       const sign = d > 0 ? '+' : '';
       return `<a class="q" href="https://finance.yahoo.com/quote/${encodeURIComponent(symbol)}" target="_blank" rel="noopener"><h4>${esc(name)}</h4><div class="${cls}"><div class="p">${num(quote.price)}</div><div class="c">${sign}${num(d)} ${sign}${((d / quote.prev) * 100).toFixed(2)}%</div>${spark(quote)}</div></a>`;
     }).join('');
-  } catch (e) { $('#quotes').innerHTML = `<div class="q">${esc(e.message)}</div>`; }
+  } catch (e) { if (seq === quoteSeq) $('#quotes').innerHTML = `<div class="q">${esc(e.message)}</div>`; }
+}
+
+// 鼠标停在行情上、页面在后台、或刚手动点过分组时不切换
+function rotate() {
+  if (!S.auto || hovering || document.hidden || $('#market').hidden || Date.now() < holdUntil) return;
+  S.tab = MARKETS[(MARKETS.indexOf(S.tab) + 1) % MARKETS.length];
+  quotes();
 }
 
 const meta = (a) => `<span class="meta">${date(a.created_at)}${a.source_name ? ' · ' + esc(a.source_name) : ''}${a.comments ? ` · 💬 ${a.comments}` : ''}</span>`;
@@ -179,13 +200,17 @@ async function start() {
     const b = e.target.closest('button');
     if (!b) return;
     if (b.dataset.lang) { S.lang = b.dataset.lang; store.set('lang', S.lang); render(); }
-    if (b.dataset.tab) { S.tab = b.dataset.tab; store.set('tab', S.tab); quotes(); }
+    if (b.dataset.tab) { S.tab = b.dataset.tab; store.set('tab', S.tab); holdUntil = Date.now() + 20000; quotes(); }
+    if ('auto' in b.dataset) { S.auto = !S.auto; holdUntil = 0; store.set('auto', S.auto ? 'on' : 'off'); quotes(); }
     if ('colors' in b.dataset) { S.colors = S.colors === 'red' ? 'green' : 'red'; store.set('colors', S.colors); chrome(); }
   });
   $('#search').addEventListener('submit', (e) => { e.preventDefault(); const q = e.target.q.value.trim(); if (q) location.hash = `#/s/${encodeURIComponent(q)}`; });
   try { S.admin = (await api('/me')).admin; } catch (e) { toast(e.message); }
   window.addEventListener('hashchange', () => { render(); scrollTo(0, 0); });
   render();
+  $('#quotes').addEventListener('pointerenter', (e) => { hovering = e.pointerType === 'mouse'; });
+  $('#quotes').addEventListener('pointerleave', () => { hovering = false; });
+  setInterval(rotate, ROTATE_MS);
   setInterval(clocks, 10000);
   setInterval(() => { if (!document.hidden) quotes(); }, 5 * 60000);
 }

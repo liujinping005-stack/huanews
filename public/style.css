@@ -39,6 +39,7 @@ nav a.on{border-color:var(--red);color:var(--red)}
 .tabs button{background:transparent;border:0;color:#c9d6f2;border-bottom:3px solid transparent;border-radius:0;font-weight:700;white-space:nowrap}
 .tabs button.on{color:#fff;border-color:#ff4a52;background:transparent}
 .tabs .color{margin-left:auto;font-weight:400;font-size:12px}
+.tabs .color.second{margin-left:0}
 .quotes{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
 .q{background:rgba(255,255,255,.95);border-radius:8px;padding:10px 12px;min-width:0}
 .q h4{margin:0;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -93,6 +94,8 @@ td,th{border-bottom:1px solid var(--line);padding:7px 6px;text-align:left}
 .admin aside a{padding:9px 12px;border-radius:4px;font-weight:600}
 .admin aside a.on{background:var(--navy);color:#fff}
 .admin .panel{margin:0;max-width:none}
+.meter{height:10px;background:var(--line);border-radius:5px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--navy)}
 .stats{display:flex;gap:12px}
 .stats span{flex:1;border:1px solid var(--line);border-radius:6px;padding:10px;text-align:center;font-size:12px;color:var(--mute)}
 .stats b{display:block;font-size:26px;color:var(--navy)}
@@ -124,3 +127,5 @@ footer{background:var(--navy);color:#cdd6ea;font-size:12px;padding:24px 0}
   .lead h2{font-size:25px}
   .article h1{font-size:25px}
 }
+
+@media(max-width:760px){.tabs{flex-wrap:wrap}.tabs button{padding:4px 8px}}
