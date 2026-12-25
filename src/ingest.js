@@ -16,12 +16,16 @@ export const DEFAULT_SOURCES = [
   { category: 'other', name: 'BBC World', url: 'https://feeds.bbci.co.uk/news/world/rss.xml' },
   { category: 'other', name: 'Google News 国際', url: 'https://news.google.com/rss/search?q=%E5%9B%BD%E9%9A%9B+when:1d&hl=ja&gl=JP&ceid=JP:ja' },
 ];
-export const DEFAULT_OPTIONS = { perCategory: 5, dailyCap: 700, autoPublish: true, rssEnabled: true, xEnabled: true };
+export const MAX_PER_CATEGORY = 15; // 每 2 分钟写 3 篇，一小时最多写得完 90 篇
+export const DEFAULT_OPTIONS = { dailyCap: 700, autoPublish: true, rssEnabled: true, xEnabled: true };
 export async function getOptions(env) {
   const saved = await getSetting(env, 'options', {});
-  if (!('perCategory' in saved)) delete saved.dailyCap; // 旧版保存的每日 40 篇上限不再沿用
+  if (!('counts' in saved) && !('perCategory' in saved)) delete saved.dailyCap; // 旧版保存的每日 40 篇上限不再沿用
+  const each = saved.perCategory ?? 5;
+  const counts = { ...Object.fromEntries(CATEGORIES.map((c) => [c, each])), ...saved.counts };
   delete saved.perRun;
-  return { ...DEFAULT_OPTIONS, ...saved };
+  delete saved.perCategory;
+  return { ...DEFAULT_OPTIONS, ...saved, counts };
 }
 
 const decode = (s) => String(s || '')
@@ -52,10 +56,12 @@ export async function fetchFeed(url, max = 5) {
   return parseFeed((await res.text()).slice(0, 600000), max);
 }
 
-function enqueue(env, rows) {
-  if (!rows.length) return;
-  return env.DB.prepare(`INSERT OR IGNORE INTO queue(key,origin,category,title,body,source_name,url,created_at) VALUES ${rows.map(() => '(?,?,?,?,?,?,?,?)').join(',')}`)
-    .bind(...rows.flatMap((r) => [r.key, r.origin, r.category, r.title, r.body, r.source_name, r.url, now()])).run();
+async function enqueue(env, rows) {
+  for (let i = 0; i < rows.length; i += 12) {
+    const part = rows.slice(i, i + 12);
+    await env.DB.prepare(`INSERT OR IGNORE INTO queue(key,origin,category,title,body,source_name,url,created_at) VALUES ${part.map(() => '(?,?,?,?,?,?,?,?)').join(',')}`)
+      .bind(...part.flatMap((r) => [r.key, r.origin, r.category, r.title, r.body, r.source_name, r.url, now()])).run();
+  }
 }
 
 async function xApi(env, path) {
@@ -113,8 +119,10 @@ export function similar(a, b, threshold = 0.6) {
   return Math.min(a.size, b.size) < 6 ? score === 1 : score >= threshold;
 }
 
-// 一个栏目的所有新闻源轮流挑，最多 perCategory 条没抓过的新内容
+// 一个栏目的所有新闻源轮流挑，最多挑设定条数的、没抓过的新内容
 export async function collectCategory(env, category, opts) {
+  const want = opts.counts[category] ?? 0;
+  if (!want) return `${category}: 不抓`;
   const sources = (await getSetting(env, 'sources', DEFAULT_SOURCES)).filter((s) => s.category === category);
   if (!sources.length) return `${category}: 没有新闻源`;
   const failed = [];
@@ -140,7 +148,7 @@ export async function collectCategory(env, category, opts) {
 
   const picked = [];
   for (const c of candidates) {
-    if (picked.length >= opts.perCategory) break;
+    if (picked.length >= want) break;
     if (known.has(c.url)) continue;
     const fp = fingerprint(c.title);
     if (prints.some((p) => similar(p, fp))) continue;

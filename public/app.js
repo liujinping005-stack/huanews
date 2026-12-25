@@ -107,6 +107,59 @@ function rotate() {
   quotes();
 }
 
+// 首页顶部轮播
+const slider = { data: null, at: 0, timer: null, hover: false };
+function showSlide(i) {
+  const n = slider.data.slides.length;
+  slider.at = (i + n) % n;
+  // 只加载当前和前后两张
+  for (const k of [slider.at - 1, slider.at, slider.at + 1]) {
+    const im = $(`#hero img[data-i="${(k + n) % n}"]`);
+    if (im && !im.src) im.src = im.dataset.src;
+  }
+  $('#hero .track').style.transform = `translateX(-${slider.at * 100}%)`;
+  $('#hero').querySelectorAll('[data-dot]').forEach((d) => d.classList.toggle('on', Number(d.dataset.dot) === slider.at));
+}
+function playSlides() {
+  clearInterval(slider.timer);
+  if (!slider.data || slider.data.slides.length < 2) return;
+  slider.timer = setInterval(() => { if (!slider.hover && !document.hidden && !$('#hero').hidden) showSlide(slider.at + 1); }, slider.data.seconds * 1000);
+}
+async function banner(home) {
+  const el = $('#hero');
+  if (!home) return (el.hidden = true);
+  if (!slider.data) {
+    try { slider.data = await api('/banner'); } catch { return (el.hidden = true); }
+    const { slides } = slider.data;
+    const many = slides.length > 1;
+    el.innerHTML = `<div class="track">${slides.map((s, i) => {
+      const inner = `<img data-i="${i}" data-src="/api/photos/${esc(s.photo)}" alt="${esc(s.title)}">${s.title ? `<span class="cap">${esc(s.title)}</span>` : ''}`;
+      return s.link ? `<a class="slide" href="${esc(s.link)}"${s.link.startsWith('#') ? '' : ' target="_blank" rel="noopener noreferrer"'}>${inner}</a>` : `<div class="slide">${inner}</div>`;
+    }).join('')}</div>${many ? `<button class="arrow prev" data-slide="-1" aria-label="previous">‹</button><button class="arrow next" data-slide="1" aria-label="next">›</button><div class="dots">${slides.map((_, i) => `<button data-dot="${i}" aria-label="${i + 1}"></button>`).join('')}</div>` : ''}`;
+    slider.at = 0;
+    if (slides.length) { showSlide(0); playSlides(); }
+  }
+  el.hidden = !slider.data.slides.length || !['', '#/'].includes(location.hash);
+}
+function setupSlider() {
+  const el = $('#hero');
+  let x = null;
+  let swiped = false;
+  el.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (b) { showSlide(b.dataset.slide ? slider.at + Number(b.dataset.slide) : Number(b.dataset.dot)); playSlides(); }
+    else if (swiped) e.preventDefault(); // 滑动时不要误点链接
+  });
+  el.addEventListener('pointerenter', (e) => { slider.hover = e.pointerType === 'mouse'; });
+  el.addEventListener('pointerleave', () => { slider.hover = false; });
+  el.addEventListener('dragstart', (e) => e.preventDefault());
+  el.addEventListener('pointerdown', (e) => { x = e.clientX; swiped = false; });
+  el.addEventListener('pointerup', (e) => {
+    if (x !== null && Math.abs(e.clientX - x) > 40 && slider.data.slides.length > 1) { swiped = true; showSlide(slider.at + (e.clientX < x ? 1 : -1)); playSlides(); }
+    x = null;
+  });
+}
+
 const meta = (a) => `<span class="meta">${date(a.created_at)}${a.source_name ? ' · ' + esc(a.source_name) : ''}${a.comments ? ` · 💬 ${a.comments}` : ''}</span>`;
 const item = (a, withExcerpt = true) => `<a class="item" href="#/a/${a.id}">${img(a.photo, 'thumb')}<span class="kicker">${t(a.category)}</span><h3>${esc(a.title)}</h3>${withExcerpt ? `<p>${esc(a.excerpt)}${a.excerpt.length >= 160 ? '…' : ''}</p>` : ''}${meta(a)}</a>`;
 const img = (id, cls) => (id ? `<img class="${cls}" src="/api/photos/${esc(id)}" alt="" loading="lazy">` : '');
@@ -183,6 +236,7 @@ async function viewSaved() {
 async function render() {
   const [, page = '', arg = ''] = (location.hash || '#/').split('/');
   $('#market').hidden = !['', 'c'].includes(page);
+  banner(page === '');
   chrome();
   try {
     if (page === 'c' && [...CATS, 'other'].includes(arg)) await viewList(`cat=${arg}`, t(arg));
@@ -205,6 +259,7 @@ async function start() {
     if ('colors' in b.dataset) { S.colors = S.colors === 'red' ? 'green' : 'red'; store.set('colors', S.colors); chrome(); }
   });
   $('#search').addEventListener('submit', (e) => { e.preventDefault(); const q = e.target.q.value.trim(); if (q) location.hash = `#/s/${encodeURIComponent(q)}`; });
+  setupSlider();
   try { S.admin = (await api('/me')).admin; } catch (e) { toast(e.message); }
   window.addEventListener('hashchange', () => { render(); scrollTo(0, 0); });
   render();

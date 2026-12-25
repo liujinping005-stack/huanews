@@ -4,7 +4,7 @@ const catOptions = (sel) => ALLCATS.map((c) => `<option value="${c}" ${c === sel
 const STATUS = { published: '已发布', draft: '草稿', hidden: '隐藏' };
 const ORIGIN = { ai: 'AI抓取', x: 'X', admin: '手动' };
 
-const ADMIN_TABS = [['overview', '📊 概览'], ['news', '📰 新闻管理'], ['comments', '💬 评论管理'], ['import', '🔗 贴链接'], ['settings', '⚙️ 设置']];
+const ADMIN_TABS = [['overview', '📊 概览'], ['banner', '🖼 顶部轮播'], ['news', '📰 新闻管理'], ['comments', '💬 评论管理'], ['import', '🔗 贴链接'], ['settings', '⚙️ 设置']];
 
 function viewLogin() {
   main().innerHTML = `<div class="panel"><h2>管理员登录</h2><form id="login">${field('password', '管理员密码', 'password', 'required autocomplete="current-password"')}<button class="primary full">进入管理界面</button></form></div>`;
@@ -13,7 +13,7 @@ function viewLogin() {
 
 async function viewAdmin(tab = location.hash.split('/')[2] || 'overview') {
   if (!S.admin) return viewLogin();
-  const [st, arts, comments] = await Promise.all([api('/admin/status'), api('/admin/articles'), api('/admin/comments')]);
+  const [st, arts, comments, bn] = await Promise.all([api('/admin/status'), api('/admin/articles'), api('/admin/comments'), api('/admin/banner')]);
   const c = st.config, o = st.options;
   const ok = (v) => (v ? `✅ ${v === true ? '已设置' : esc(v)}` : '❌ 未设置');
   const symbolText = Object.entries(st.symbols).map(([k, list]) => `[${k}]\n${list.map((x) => x.join(', ')).join('\n')}`).join('\n\n');
@@ -24,14 +24,17 @@ async function viewAdmin(tab = location.hash.split('/')[2] || 'overview') {
     <div class="stats"><span><b>${st.counts.published}</b>已发布</span><span><b>${st.counts.drafts}</b>草稿</span><span><b>${st.counts.comments}</b>评论</span></div>
     <p>X接口：${ok(c.x)}　AI：${ok(c.ai)}</p>
     <div class="note">${st.lastRun ? `上次运行 ${date(st.lastRun.at)}<br>X：${esc(st.lastRun.x || '-')}<br>RSS：${esc(st.lastRun.rss || '-')}<br>生成：${st.lastRun.ai?.made ?? 0} 篇 ${esc((st.lastRun.ai?.errors || []).join('; '))}` : '还没有运行过。每小时整点起自动抓取。'}</div>
-    <div class="actions"><button id="run" class="primary">立即抓取一次</button></div>
+    <h3>抓取数量</h3><p class="meta">每个栏目每次抓几篇（0 = 不抓，最多 15）。每小时自动抓取也按这个数量，点下面任一按钮都会保存。</p>
+    <form id="counts"><div class="counts">${ALLCATS.map((k) => `<div>${field(`n_${k}`, t(k), 'number', `value="${o.counts[k]}" min="0" max="15" required`)}</div>`).join('')}</div>
+    ${field('dailyCap', '每天最多生成篇数（控制 AI 费用）', 'number', `value="${o.dailyCap}" min="0" max="2000" required`)}<p class="meta" id="estimate"></p>
+    <div class="actions"><button>保存数量</button><button type="button" id="run" class="primary">立即抓取一次</button></div></form>
     ${storageBlock(st.storage)}</div>
+  <div class="panel wide" data-pane="banner"><h2>顶部轮播</h2><div id="banner"></div></div>
   <div class="panel wide" data-pane="import"><h2>贴链接生成新闻</h2><p class="meta">把 X 帖子链接贴进来（或直接贴文字），AI 写成四种语言的草稿。不需要付费的 X 接口。</p>
     <form id="import">${field('url', '链接')}<label>文字（链接抓不到时填写）</label><textarea name="text" rows="3"></textarea><label>栏目</label><select name="category"><option value="">让 AI 判断</option>${catOptions('')}</select><p><button class="primary">生成草稿</button></p></form></div>
   <div class="panel wide" data-pane="news"><h2>新闻管理</h2><div class="scroll"><table>${arts.map((a) => `<tr><td>${date(a.created_at)}</td><td>${ORIGIN[a.origin] || ''}</td><td><a href="#/a/${a.id}">${esc((a.i18n['zh-Hans'] || a.i18n.ja || Object.values(a.i18n)[0]).title)}</a></td><td>${STATUS[a.status]}${a.pinned ? ' 📌' : ''}</td><td><a href="#/edit/${a.id}"><button>编辑</button></a></td></tr>`).join('') || '<tr><td>暂无</td></tr>'}</table></div></div>
   <div class="panel wide" data-pane="settings"><h2>设置</h2><form id="settings">
     ${check('xEnabled', '抓取我的 X 转发')}${check('rssEnabled', 'AI 自动抓新闻')}${check('autoPublish', '自动上架（取消则先存草稿）')}
-    ${field('perCategory', '每小时每个栏目抓几篇（1-8）', 'number', `value="${o.perCategory}" min="1" max="8"`)}${field('dailyCap', '每天最多生成篇数（控制 AI 费用）', 'number', `value="${o.dailyCap}" min="0" max="1500"`)}
     <label>新闻源（每行：栏目代码 | 名称 | RSS网址；代码 tech uspol jppol twcn other）</label><textarea name="sources" rows="9" wrap="off">${esc(sourceText)}</textarea>
     <p class="row"><input id="testurl" placeholder="测试一个 RSS 网址"><button type="button" id="test">测试</button></p>
     <label>行情列表（代码用 Yahoo Finance 写法，每组最多12个）</label><textarea name="symbols" rows="12">${esc(symbolText)}</textarea>
@@ -40,8 +43,26 @@ async function viewAdmin(tab = location.hash.split('/')[2] || 'overview') {
 
   $('#main').querySelectorAll('[data-pane]').forEach((p) => { p.hidden = p.dataset.pane !== tab; });
   $('#logout').addEventListener('click', guard(async () => { await api('/logout', 'POST'); S.admin = false; location.hash = '#/'; }));
+  const form = $('#counts');
+  const readCounts = () => ({ counts: Object.fromEntries(ALLCATS.map((k) => [k, Number(form[`n_${k}`].value) || 0])), dailyCap: Number(form.dailyCap.value) || 0 });
+  const estimate = () => {
+    const { counts, dailyCap } = readCounts();
+    const hour = Object.values(counts).reduce((a, b) => a + b, 0);
+    const day = Math.min(hour * 24, dailyCap);
+    $('#estimate').textContent = `每小时最多 ${hour} 篇，每天最多 ${day} 篇。${day > 280 ? '超过 Workers AI 免费额度（估计每天约 280 篇），需要付费版。' : '估计在 Workers AI 免费额度内。'}`;
+  };
+  estimate();
+  form.addEventListener('input', estimate);
+  const saveCounts = async () => {
+    if (!form.reportValidity()) return false;
+    await api('/admin/settings', 'PUT', { options: readCounts() });
+    return true;
+  };
+  form.addEventListener('submit', (e) => { e.preventDefault(); guard(async () => { if (await saveCounts()) toast(t('saved')); })(); });
+  mountBanner(bn);
   $('#run').addEventListener('click', guard(async (e) => {
     const b = e.target;
+    if (!(await saveCounts())) return;
     b.disabled = true;
     const steps = ['x', ...ALLCATS, 'write'];
     try {
@@ -92,13 +113,69 @@ function storageBlock(s) {
     <div class="actions"><button class="danger" data-purge="day">删除最旧 1 天</button><button class="danger" data-purge="week">删除最旧 1 周</button><button class="danger" data-purge="month">删除最旧 1 个月</button></div>`;
 }
 
+function mountBanner(saved) {
+  const box = $('#banner');
+  const blank = () => ({ photo: '', title: '', link: '' });
+  const slides = saved.slides.map((x) => ({ ...x }));
+  let count = saved.count;
+  const fill = () => { while (slides.length < count) slides.push(blank()); };
+  box.innerHTML = `<p class="note">显示在首页最上方。建议用横向照片（宽高约 21:9），手机上左右会裁掉一些。改完要点“保存轮播”。</p>
+    <div class="row"><div>${field('count', '总张数（1-20）', 'number', `id="bcount" value="${count}" min="1" max="20"`)}</div><div>${field('seconds', '几秒切换一张（2-60）', 'number', `id="bsec" value="${saved.seconds}" min="2" max="60"`)}</div></div>
+    <label>一次选多张照片（按顺序填进空位）</label><input type="file" id="bmany" accept="image/*" multiple>
+    <div id="slots"></div><div class="actions"><button type="button" class="primary" id="bsave">保存轮播</button></div>`;
+  const draw = () => {
+    fill();
+    $('#slots').innerHTML = slides.slice(0, count).map((x, i) => `<div class="slot" data-i="${i}"><div class="pic">${x.photo ? `<img src="/api/photos/${esc(x.photo)}" alt="">` : `<div>第 ${i + 1} 张（空）</div>`}<input type="file" accept="image/*" data-file></div>
+      <div class="info"><input data-k="title" maxlength="120" placeholder="标题（可空）" value="${esc(x.title)}"><input data-k="link" maxlength="500" placeholder="点击后打开的网址（可空），如 https://… 或 #/a/12" value="${esc(x.link)}">
+      <div><button type="button" data-move="-1" ${i ? '' : 'disabled'}>↑ 上移</button> <button type="button" data-move="1" ${i < count - 1 ? '' : 'disabled'}>↓ 下移</button> <button type="button" class="danger" data-clear>清空</button></div></div></div>`).join('');
+  };
+  const busy = (on) => { $('#bsave').disabled = on; $('#bsave').textContent = on ? '照片上传中…' : '保存轮播'; };
+  const upload = async (file) => (await api('/admin/photos', 'POST', { data: await shrinkPhoto(file, 1920, 680000) })).id;
+  draw();
+  $('#bcount').addEventListener('change', (e) => { count = Math.min(20, Math.max(1, Math.round(Number(e.target.value)) || 1)); e.target.value = count; draw(); });
+  $('#bmany').addEventListener('change', guard(async (e) => {
+    const files = [...e.target.files];
+    busy(true);
+    try {
+      fill();
+      const free = slides.slice(0, count).filter((x) => !x.photo);
+      // 空位不够就增加总张数
+      while (free.length < files.length && count < 20) { count++; fill(); if (!slides[count - 1].photo) free.push(slides[count - 1]); }
+      for (let i = 0; i < Math.min(files.length, free.length); i++) { free[i].photo = await upload(files[i]); draw(); }
+      $('#bcount').value = count;
+      if (files.length > free.length) toast(`最多 20 张，有 ${files.length - free.length} 张没放进去`);
+    } finally { busy(false); e.target.value = ''; }
+  }));
+  $('#slots').addEventListener('input', (e) => { const k = e.target.dataset.k; if (k) slides[e.target.closest('.slot').dataset.i][k] = e.target.value; });
+  $('#slots').addEventListener('change', guard(async (e) => {
+    if (!('file' in e.target.dataset) || !e.target.files[0]) return;
+    const x = slides[e.target.closest('.slot').dataset.i];
+    busy(true);
+    try { x.photo = await upload(e.target.files[0]); draw(); } finally { busy(false); }
+  }));
+  $('#slots').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    const i = Number(b.closest('.slot').dataset.i);
+    if (b.dataset.move) { const j = i + Number(b.dataset.move); [slides[i], slides[j]] = [slides[j], slides[i]]; }
+    if ('clear' in b.dataset) slides[i] = blank();
+    draw();
+  });
+  $('#bsave').addEventListener('click', guard(async () => {
+    await api('/admin/banner', 'PUT', { count, seconds: Number($('#bsec').value), slides });
+    slider.data = null; // 首页重新读取
+    clearInterval(slider.timer);
+    toast(t('saved'));
+  }));
+}
+
 // 上传前在浏览器里缩小照片
-function shrinkPhoto(file) {
+function shrinkPhoto(file, maxSize = 1280, maxLength = 400000) {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
     const im = new Image();
     im.onload = () => {
-      let size = 1280, quality = 0.82, out;
+      let size = maxSize, quality = 0.82, out;
       do {
         const k = Math.min(1, size / Math.max(im.width, im.height));
         const c = document.createElement('canvas');
@@ -108,7 +185,7 @@ function shrinkPhoto(file) {
         g.drawImage(im, 0, 0, c.width, c.height);
         out = c.toDataURL('image/jpeg', quality);
         size *= 0.85; quality -= 0.04;
-      } while (out.length > 400000 && size > 400);
+      } while (out.length > maxLength && size > 400);
       URL.revokeObjectURL(url);
       resolve(out);
     };

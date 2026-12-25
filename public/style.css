@@ -129,3 +129,25 @@ footer{background:var(--navy);color:#cdd6ea;font-size:12px;padding:24px 0}
 }
 
 @media(max-width:760px){.tabs{flex-wrap:wrap}.tabs button{padding:4px 8px}}
+
+.hero-slider{position:relative;overflow:hidden;background:#05070f;height:clamp(200px,38vw,520px);touch-action:pan-y;user-select:none}
+.hero-slider[hidden]{display:none}
+.hero-slider .track{display:flex;height:100%;transition:transform .6s ease}
+.hero-slider .slide{position:relative;flex:0 0 100%;height:100%;color:#fff}
+.hero-slider .slide:hover{text-decoration:none}
+.hero-slider img{width:100%;height:100%;object-fit:cover;display:block}
+.hero-slider .cap{position:absolute;left:0;right:0;bottom:0;padding:60px 64px 40px;font-family:var(--serif);font-size:30px;line-height:1.35;font-weight:700;background:linear-gradient(transparent,rgba(0,0,0,.8))}
+.hero-slider .arrow{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:60px;border:0;border-radius:6px;background:rgba(0,0,0,.35);color:#fff;font-size:34px;line-height:1;padding:0}
+.hero-slider .prev{left:10px}.hero-slider .next{right:10px}
+.hero-slider .dots{position:absolute;bottom:12px;left:0;right:0;display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+.hero-slider .dots button{width:9px;height:9px;padding:0;border:0;border-radius:5px;background:rgba(255,255,255,.45);transition:width .2s}
+.hero-slider .dots button.on{width:26px;background:#fff}
+@media(max-width:760px){.hero-slider{height:56vw}.hero-slider .cap{font-size:17px;padding:40px 14px 30px}.hero-slider .arrow{width:32px;height:44px;font-size:26px}}
+.counts{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}
+.counts label{margin-top:0}
+.slot{display:flex;gap:14px;padding:14px 0;border-bottom:1px solid var(--line)}
+.slot .pic{width:200px;flex:none}
+.slot .pic img,.slot .pic div{width:100%;aspect-ratio:21/9;object-fit:cover;border-radius:4px;background:#eef0f3;display:flex;align-items:center;justify-content:center;color:var(--mute);font-size:12px;margin-bottom:6px}
+.slot .info{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.slot button{padding:3px 10px;font-size:12px}
+@media(max-width:760px){.slot{flex-direction:column}.slot .pic{width:100%}}

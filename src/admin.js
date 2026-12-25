@@ -1,7 +1,8 @@
 import { json, fail, now, randomHex, clean, safeUrl, getSetting, setSetting } from './util.js';
 import { LANGS, CATEGORIES, translate, writeArticle } from './ai.js';
-import { DEFAULT_SOURCES, getOptions, runStep, insertArticle, fetchFeed } from './ingest.js';
+import { DEFAULT_SOURCES, getOptions, runStep, MAX_PER_CATEGORY, insertArticle, fetchFeed } from './ingest.js';
 import { DEFAULT_SYMBOLS } from './market.js';
+import { getBanner, saveBanner } from './banner.js';
 
 function articleInput(b) {
   const i18n = {};
@@ -81,6 +82,8 @@ export async function adminRoutes(req, env, path, body, url) {
       storage: await storage(env),
     });
   }
+  if (path === '/api/admin/banner' && m === 'GET') return json(await getBanner(env));
+  if (path === '/api/admin/banner' && m === 'PUT') return json(await saveBanner(env, body));
   if (path === '/api/admin/purge' && m === 'GET') return json(await purgePlan(env, url.searchParams.get('range')));
   if (path === '/api/admin/purge' && m === 'POST') return json(await purge(env, Number(body.before)));
   if (path === '/api/admin/settings' && m === 'PUT') {
@@ -96,11 +99,11 @@ export async function adminRoutes(req, env, path, body, url) {
     }
     if (body.options) {
       const o = body.options;
-      await setSetting(env, 'options', {
-        dailyCap: Math.min(1500, Math.max(0, Number(o.dailyCap) || 0)),
-        perCategory: Math.min(8, Math.max(1, Number(o.perCategory) || 5)),
-        autoPublish: !!o.autoPublish, rssEnabled: !!o.rssEnabled, xEnabled: !!o.xEnabled,
-      });
+      const next = await getOptions(env); // 只改传来的项，其他保持原样
+      if ('dailyCap' in o) next.dailyCap = Math.min(2000, Math.max(0, Number(o.dailyCap) || 0));
+      if (o.counts) for (const c of CATEGORIES) if (c in o.counts) next.counts[c] = Math.min(MAX_PER_CATEGORY, Math.max(0, Math.round(Number(o.counts[c])) || 0));
+      for (const k of ['autoPublish', 'rssEnabled', 'xEnabled']) if (k in o) next[k] = !!o[k];
+      await setSetting(env, 'options', next);
     }
     return json({ ok: true });
   }
