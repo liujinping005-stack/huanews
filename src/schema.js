@@ -15,12 +15,14 @@ const SQL = [
   `CREATE TABLE IF NOT EXISTS remarks (id INTEGER PRIMARY KEY AUTOINCREMENT, article_id INTEGER NOT NULL, name TEXT NOT NULL, parent_id INTEGER, body TEXT NOT NULL, is_admin INTEGER DEFAULT 0, ip_hash TEXT, created_at INTEGER NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS idx_remarks ON remarks(article_id)`,
   `CREATE TABLE IF NOT EXISTS likes (article_id INTEGER NOT NULL, ip_hash TEXT NOT NULL, PRIMARY KEY(article_id,ip_hash))`,
+  `CREATE TABLE IF NOT EXISTS submissions (id INTEGER PRIMARY KEY AUTOINCREMENT, real_name TEXT NOT NULL, show_real INTEGER NOT NULL, pen_name TEXT DEFAULT '', title TEXT NOT NULL, body TEXT NOT NULL, source TEXT DEFAULT '', email TEXT NOT NULL, note TEXT DEFAULT '', category TEXT NOT NULL, new_category TEXT DEFAULT '', photos TEXT DEFAULT '[]', lang TEXT DEFAULT 'ja', status TEXT DEFAULT 'pending', article_id INTEGER, ip_hash TEXT, created_at INTEGER NOT NULL, reviewed_at INTEGER)`,
+  `CREATE INDEX IF NOT EXISTS idx_submissions ON submissions(status, created_at)`,
   `CREATE TABLE IF NOT EXISTS quotes (symbol TEXT PRIMARY KEY, data TEXT NOT NULL, updated_at INTEGER NOT NULL)`,
 ];
 let ready = false;
 export async function ensureSchema(env) {
   if (ready) return;
-  const t = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='index' AND name='idx_queue_time'").first();
+  const t = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='index' AND name='idx_submissions'").first();
   if (!t) await env.DB.batch(SQL.map((s) => env.DB.prepare(s)));
   ready = true;
 }

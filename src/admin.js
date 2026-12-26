@@ -5,6 +5,7 @@ import { DEFAULT_SOURCES, getOptions, runStep, MAX_PER_CATEGORY, insertArticle, 
 import { DEFAULT_SYMBOLS } from './market.js';
 import { getBanner, saveBanner } from './banner.js';
 import { getAbout, saveAbout } from './about.js';
+import { listSubmissions, reviewSubmission, deleteSubmission } from './submit.js';
 
 function articleInput(b, ids) {
   const i18n = {};
@@ -18,7 +19,7 @@ function articleInput(b, ids) {
     i18n,
     category: ids.includes(b.category) ? b.category : 'other',
     status: ['draft', 'hidden'].includes(b.status) ? b.status : 'published',
-    source_name: clean(b.source_name, 100),
+    source_name: clean(b.source_name, 300),
     url: safeUrl(clean(b.source_url, 500)),
     keep: !!b.keep,
     pinned: !!b.pinned,
@@ -88,6 +89,11 @@ export async function adminRoutes(req, env, path, body, url) {
       options: await getOptions(env),
       storage: await storage(env),
     });
+  }
+  if (path === '/api/admin/submissions' && m === 'GET') return json(await listSubmissions(env));
+  if (path.startsWith('/api/admin/submissions/') && id) {
+    if (m === 'PUT') return json(await reviewSubmission(env, id, body));
+    if (m === 'DELETE') return json(await deleteSubmission(env, id));
   }
   if (path === '/api/admin/about' && m === 'GET') return json(await getAbout(env));
   if (path === '/api/admin/about' && m === 'PUT') return json(await saveAbout(env, body));

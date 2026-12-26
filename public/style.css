@@ -226,3 +226,15 @@ footer{background:var(--navy);color:#cdd6ea;font-size:12px;padding:24px 0}
 .cv-file{border:1px solid var(--line);border-radius:4px;padding:4px 10px;cursor:pointer;color:var(--ink)}
 .cv-file input{display:none}
 .cv-grow{display:block;width:100%;cursor:ns-resize;touch-action:none;margin-top:4px;color:var(--mute);font-size:12px}
+.foot-about a.foot-submit{background:var(--red);border-color:var(--red);font-weight:700;margin-right:8px}
+.foot-about a.foot-submit:hover{background:#a81217}
+.submit h3{margin:26px 0 6px;font-size:16px}
+.submit em{font-style:normal;font-size:11px;border-radius:3px;padding:1px 6px;vertical-align:middle;margin-left:4px}
+.submit em.req{background:var(--red);color:#fff}
+.submit em.opt{background:#e8eaee;color:var(--mute)}
+.submit [hidden]{display:none}
+.submit.done{text-align:center;padding:40px 0}
+.sub-note{white-space:pre-wrap;overflow-wrap:anywhere}
+.admin aside .count{display:inline-block;background:var(--red);color:#fff;border-radius:10px;padding:0 7px;font-size:12px}
+.submit label.inline{display:inline-flex;align-items:center;gap:6px;margin-right:22px}
+.submit label.inline input{width:auto;margin:0}

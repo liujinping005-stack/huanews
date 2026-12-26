@@ -2,9 +2,9 @@
 const allIds = () => allCats.map((c) => c.id);
 const catOptions = (sel) => allIds().map((c) => `<option value="${c}" ${c === sel ? 'selected' : ''}>${esc(t(c))}</option>`).join('');
 const STATUS = { published: '已发布', draft: '草稿', hidden: '隐藏' };
-const ORIGIN = { ai: 'AI抓取', x: 'X', admin: '手动' };
+const ORIGIN = { ai: 'AI抓取', x: 'X', admin: '手动', user: '投稿' };
 
-const ADMIN_TABS = [['overview', '📊 概览'], ['cats', '🗂 栏目管理'], ['banner', '🖼 顶部轮播'], ['about', '👤 創立者について'], ['news', '📰 新闻管理'], ['comments', '💬 评论管理'], ['import', '🔗 贴链接'], ['settings', '⚙️ 设置']];
+const ADMIN_TABS = [['overview', '📊 概览'], ['subs', '📮 投稿审核'], ['cats', '🗂 栏目管理'], ['banner', '🖼 顶部轮播'], ['about', '👤 創立者について'], ['news', '📰 新闻管理'], ['comments', '💬 评论管理'], ['import', '🔗 贴链接'], ['settings', '⚙️ 设置']];
 
 function viewLogin() {
   main().innerHTML = `<div class="panel"><h2>管理员登录</h2><form id="login">${field('password', '管理员密码', 'password', 'required autocomplete="current-password"')}<button class="primary full">进入管理界面</button></form></div>`;
@@ -13,7 +13,8 @@ function viewLogin() {
 
 async function viewAdmin(tab = location.hash.split('/')[2] || 'overview') {
   if (!S.admin) return viewLogin();
-  const [st, arts, comments, bn, about, cats] = await Promise.all([api('/admin/status'), api('/admin/articles'), api('/admin/comments'), api('/admin/banner'), api('/admin/about'), api('/admin/categories')]);
+  const [st, arts, comments, bn, about, cats, subs] = await Promise.all([api('/admin/status'), api('/admin/articles'), api('/admin/comments'), api('/admin/banner'), api('/admin/about'), api('/admin/categories'), api('/admin/submissions')]);
+  const waiting = subs.filter((x) => x.status === 'pending').length;
   allCats = cats;
   const aiIds = cats.filter((x) => !x.manual).map((x) => x.id);
   const activeIds = cats.filter((x) => !x.hidden && !x.manual).map((x) => x.id);
@@ -22,9 +23,9 @@ async function viewAdmin(tab = location.hash.split('/')[2] || 'overview') {
   const symbolText = Object.entries(st.symbols).map(([k, list]) => `[${k}]\n${list.map((x) => x.join(', ')).join('\n')}`).join('\n\n');
   const sourceText = st.sources.map((s) => `${s.category} | ${s.name} | ${s.url}`).join('\n');
   const check = (k, label) => `<label class="inline"><input type="checkbox" name="${k}" ${o[k] ? 'checked' : ''}>${label}</label>`;
-  main().innerHTML = `<div class="admin"><aside>${ADMIN_TABS.map(([k, n]) => `<a href="#/admin/${k}" class="${k === tab ? 'on' : ''}">${n}</a>`).join('')}<a href="#/edit/0">✏️ 写新闻</a><button id="logout">退出登录</button></aside><div>
+  main().innerHTML = `<div class="admin"><aside>${ADMIN_TABS.map(([k, n]) => `<a href="#/admin/${k}" class="${k === tab ? 'on' : ''}">${n}${k === 'subs' && waiting ? ` <b class="count">${waiting}</b>` : ''}</a>`).join('')}<a href="#/edit/0">✏️ 写新闻</a><button id="logout">退出登录</button></aside><div>
   <div class="panel wide" data-pane="overview"><h2>概览</h2>
-    <div class="stats"><span><b>${st.counts.published}</b>已发布</span><span><b>${st.counts.drafts}</b>草稿</span><span><b>${st.counts.comments}</b>评论</span></div>
+    <div class="stats"><span><b>${st.counts.published}</b>已发布</span><span><b>${st.counts.drafts}</b>草稿</span><span><b>${st.counts.comments}</b>评论</span><span><b>${waiting}</b>待审核投稿</span></div>
     <p>X接口：${ok(c.x)}　AI：${ok(c.ai)}</p>
     <div class="note">${st.lastRun ? `上次运行 ${date(st.lastRun.at)}<br>X：${esc(st.lastRun.x || '-')}<br>RSS：${esc(st.lastRun.rss || '-')}<br>生成：${st.lastRun.ai?.made ?? 0} 篇 ${esc((st.lastRun.ai?.errors || []).join('; '))}` : '还没有运行过。每小时整点起自动抓取。'}</div>
     <h3>抓取数量</h3><p class="meta">每个栏目每次抓几篇（0 = 不抓，最多 15）。每小时自动抓取也按这个数量，点下面任一按钮都会保存。</p>
@@ -32,6 +33,7 @@ async function viewAdmin(tab = location.hash.split('/')[2] || 'overview') {
     ${field('dailyCap', '每天最多生成篇数（控制 AI 费用）', 'number', `value="${o.dailyCap}" min="0" max="2000" required`)}<p class="meta" id="estimate"></p>
     <div class="actions"><button>保存数量</button><button type="button" id="run" class="primary">立即抓取一次</button></div></form>
     ${storageBlock(st.storage)}</div>
+  <div class="panel wide" data-pane="subs"><h2>投稿审核</h2><div id="subs"></div></div>
   <div class="panel wide" data-pane="cats"><h2>栏目管理</h2><div id="cats"></div></div>
   <div class="panel wide" data-pane="banner"><h2>顶部轮播</h2><div id="banner"></div></div>
   <div class="panel wide" data-pane="about"><h2>創立者について</h2><div id="aboutEditor"></div></div>
@@ -65,6 +67,7 @@ async function viewAdmin(tab = location.hash.split('/')[2] || 'overview') {
   };
   form.addEventListener('submit', (e) => { e.preventDefault(); guard(async () => { if (await saveCounts()) toast(t('saved')); })(); });
   mountCats(cats);
+  mountSubs(subs);
   mountBanner(bn);
   mountAbout(about);
   $('#run').addEventListener('click', guard(async (e) => {
@@ -159,6 +162,70 @@ function mountCats(saved) {
       try { await api('/admin/categories', 'PUT', { list }); } catch (err) { b.disabled = false; b.textContent = '保存栏目'; throw err; }
       await loadCats(); chrome(); await viewAdmin('cats');
       toast(t('saved'));
+    }
+  });
+}
+
+const SUB_STATUS = { pending: '⏳ 待审核', working: '处理中', approved: '✅ 已发布', rejected: '❌ 未通过' };
+const MAIL = {
+  ja: ['【華洋通信社】投稿の審査結果', (n, ti, url) => `${n} 様\n\nご投稿「${ti}」は審査を通過し、掲載されました。\n${url}\n\nご投稿ありがとうございました。\n華洋通信社`, (n, ti) => `${n} 様\n\nご投稿「${ti}」は審査の結果、今回は掲載を見送らせていただきます。\n\nご投稿ありがとうございました。\n華洋通信社`],
+  'zh-Hans': ['【華洋通信社】投稿审核结果', (n, ti, url) => `${n} 您好：\n\n您的投稿《${ti}》已通过审核并发布。\n${url}\n\n感谢您的投稿。\n華洋通信社`, (n, ti) => `${n} 您好：\n\n您的投稿《${ti}》这次未能通过审核。\n\n感谢您的投稿。\n華洋通信社`],
+  'zh-Hant': ['【華洋通信社】投稿審核結果', (n, ti, url) => `${n} 您好：\n\n您的投稿《${ti}》已通過審核並發布。\n${url}\n\n感謝您的投稿。\n華洋通信社`, (n, ti) => `${n} 您好：\n\n您的投稿《${ti}》這次未能通過審核。\n\n感謝您的投稿。\n華洋通信社`],
+  en: ['[HUA WORLD PRESS] Your submission', (n, ti, url) => `Dear ${n},\n\nYour submission "${ti}" has been accepted and published.\n${url}\n\nThank you.\nHUA WORLD PRESS`, (n, ti) => `Dear ${n},\n\nWe are sorry that we will not be publishing your submission "${ti}".\n\nThank you.\nHUA WORLD PRESS`],
+};
+const writtenIn = (s) => (/[\u3040-\u30ff]/.test(s.title + s.body) ? 'ja' : /[\u4e00-\u9fff]/.test(s.title + s.body) ? (s.lang.startsWith('zh') ? s.lang : 'zh-Hans') : 'en');
+
+function notify(s) {
+  const [subject, yes, no] = MAIL[s.lang] || MAIL.ja;
+  const text = s.status === 'approved' ? yes(s.real_name, s.title, `${location.origin}/#/a/${s.article_id}`) : no(s.real_name, s.title);
+  const enc = encodeURIComponent;
+  const to = enc(s.email).replace('%40', '@');
+  return `<p class="meta">通知投稿者（打开写好的邮件，确认后自己点发送）</p><div class="actions">
+    <a href="${esc(`mailto:${to}?subject=${enc(subject)}&body=${enc(text)}`)}"><button type="button">✉️ 用邮件软件</button></a>
+    <a href="${esc(`https://mail.google.com/mail/?view=cm&to=${to}&su=${enc(subject)}&body=${enc(text)}`)}" target="_blank" rel="noopener noreferrer"><button type="button">用 Gmail 网页版</button></a></div>`;
+}
+
+function mountSubs(list) {
+  const box = $('#subs');
+  const card = (s) => {
+    const open = s.status !== 'approved';
+    const known = allCats.some((c) => c.id === s.category);
+    const pics = s.photos.map((p) => `<figure data-photo="${esc(p)}">${img(p, '')}${open ? '<button type="button" data-unpic>不用这张</button>' : ''}</figure>`).join('');
+    return `<div class="ab-card" data-sid="${s.id}"><div class="ab-head"><b>${esc(s.title)}</b><span class="meta">${SUB_STATUS[s.status]} · ${date(s.created_at)}</span></div>
+      <p class="meta">本名：${esc(s.real_name)}<br>发布署名：${esc(s.show_real ? `${s.real_name}（本名）` : `${s.pen_name}（笔名）`)}<br>邮箱：${esc(s.email)}<br>栏目：${s.category === 'new' ? `<b>申请新增“${esc(s.new_category)}”</b>` : esc(t(s.category))}</p>
+      ${s.note ? `<div class="note sub-note">给审核员的话（不公开）：\n${esc(s.note)}</div>` : ''}
+      ${open ? `<label>标题</label><input data-f="title" maxlength="200" value="${esc(s.title)}">
+      <label>内容</label><textarea data-f="body" rows="8" maxlength="6000">${esc(s.body)}</textarea>
+      <div class="thumbs">${pics}</div>
+      <label>来源</label><input data-f="source" maxlength="200" value="${esc(s.source)}">
+      <label>发布到哪个栏目</label><select data-f="category">${s.category === 'new' ? `<option value="new">＋ 新建栏目“${esc(s.new_category)}”（只有我投稿）</option>` : ''}${catOptions(s.category === 'new' ? '' : known ? s.category : 'other')}</select>
+      <label>原文语言（其他三种语言会自动翻译）</label><select data-f="lang">${LANGS.map(([k, n]) => `<option value="${k}" ${k === writtenIn(s) ? 'selected' : ''}>${n}</option>`).join('')}</select>
+      <div class="actions"><button type="button" class="primary" data-ok>通过并发布</button>${s.status === 'pending' ? '<button type="button" data-no>不通过</button>' : ''}<button type="button" class="danger" data-kill>删除这条投稿</button></div>`
+    : `<div class="actions"><a href="#/a/${s.article_id}"><button type="button">看发布的新闻</button></a><button type="button" class="danger" data-kill>删除投稿记录</button></div>`}
+      ${s.status === 'approved' || s.status === 'rejected' ? notify(s) : ''}</div>`;
+  };
+  box.innerHTML = `<p class="note">网页最下面的“俺も投稿したい！”收到的投稿在这里。通过后才会公开；审核结果要你发邮件告诉对方。本名和邮箱只有管理员能看到。</p>${list.map(card).join('') || '<p class="empty">还没有投稿</p>'}`;
+  box.onclick = guard(async (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if ('unpic' in b.dataset) return b.closest('figure').remove();
+    const el = b.closest('[data-sid]');
+    if (!el) return;
+    const path = `/admin/submissions/${el.dataset.sid}`;
+    const done = async (msg) => { await loadCats(); chrome(); await viewAdmin('subs'); toast(msg); };
+    if ('ok' in b.dataset) {
+      const data = Object.fromEntries([...el.querySelectorAll('[data-f]')].map((x) => [x.dataset.f, x.value]));
+      data.photos = [...el.querySelectorAll('[data-photo]')].map((x) => x.dataset.photo);
+      b.disabled = true; b.textContent = '翻译并发布中…';
+      let r;
+      try { r = await api(path, 'PUT', { ...data, action: 'approve' }); } catch (err) { b.disabled = false; b.textContent = '通过并发布'; throw err; }
+      await done(r.untranslated.length ? '已发布，但有语言没翻译成功，请到“新闻管理”里编辑' : '已发布，别忘了发邮件通知');
+    } else if ('no' in b.dataset) {
+      if (!confirm('这条投稿不通过？')) return;
+      await api(path, 'PUT', { action: 'reject' }); await done('已标记为不通过');
+    } else if ('kill' in b.dataset) {
+      if (!confirm('删除这条投稿记录（本名、邮箱等）？已发布的新闻不受影响。')) return;
+      await api(path, 'DELETE'); await done('已删除');
     }
   });
 }

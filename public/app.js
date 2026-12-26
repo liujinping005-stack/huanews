@@ -53,7 +53,7 @@ function chrome() {
   $('#account').innerHTML = `<a href="#/saved"><button>🔖 ${t('bookmarks')}</button></a>${S.admin ? `<a href="#/admin"><button class="primary">${t('admin')}</button></a>` : ''}`;
   $('#search input').placeholder = t('search');
   $('#search button').textContent = t('search');
-  $('#foot').innerHTML = `<p class="foot-about"><a href="#/about">${t('about')}</a></p>© ${new Date().getFullYear()} 華洋通信社 HUA WORLD PRESS`;
+  $('#foot').innerHTML = `<p class="foot-about"><a class="foot-submit" href="#/submit">俺も投稿したい！</a> <a href="#/about">${t('about')}</a></p>© ${new Date().getFullYear()} 華洋通信社 HUA WORLD PRESS`;
   clocks();
   quotes();
 }
@@ -200,7 +200,7 @@ async function viewArticle(id) {
     <div class="meta">${date(a.created_at)}${a.source_name ? ' · ' + esc(a.source_name) : ''} · ${a.views} ${t('views')}${a.status !== 'published' ? ` · [${esc(a.status)}]` : ''}</div>
     ${a.photos.map((p) => img(p, 'photo')).join('')}
     <div class="body">${esc(a.body)}</div>
-    ${a.origin !== 'admin' ? `<div class="note">${t('ainote')}</div>` : ''}
+    ${a.origin === 'admin' ? '' : `<div class="note">${t(a.origin === 'user' ? 'usernote' : 'ainote')}</div>`}
     ${a.source_url ? `<p><a href="${esc(a.source_url)}" target="_blank" rel="noopener noreferrer"><u>${t('source')} ↗</u></a></p>` : ''}
     <div class="actions"><button data-like class="${a.liked ? 'on' : ''}">👍 ${t('like')} ${a.likes || ''}</button><button data-save class="${saved ? 'on' : ''}">🔖 ${t('bookmark')}</button><button id="share">${t('share')}</button>${S.admin ? `<a href="#/edit/${a.id}"><button>✏️ ${t('admin')}</button></a>` : ''}</div>
     <section class="comments"><h3>${t('comments')} (${a.comments.length})</h3>
@@ -246,6 +246,7 @@ async function render() {
     else if (page === 'a') await viewArticle(Number(arg));
     else if (page === 'saved') await viewSaved();
     else if (page === 'about') await viewAbout();
+    else if (page === 'submit') viewSubmit();
     else if (page === 'admin') await viewAdmin();
     else if (page === 'edit') await viewEditor(Number(arg) || 0);
     else await viewHome();

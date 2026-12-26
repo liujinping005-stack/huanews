@@ -8,6 +8,7 @@ import { publicBanner } from './banner.js';
 import { getAbout } from './about.js';
 import { LANGS } from './ai.js';
 import { getCategories } from './categories.js';
+import { submit, submitPhoto } from './submit.js';
 
 const pick = (i18n, lang) => i18n[lang] || i18n.ja || Object.values(i18n)[0];
 const card = (r, lang) => {
@@ -27,7 +28,7 @@ async function api(req, env, ctx, url) {
     if (origin && new URL(origin).host !== url.host) fail(403, 'forbidden');
     if (!(req.headers.get('content-type') || '').startsWith('application/json')) fail(415, 'bad_input');
     const raw = await req.text();
-    if (raw.length > (path === '/api/admin/photos' ? 800000 : 200000)) fail(413, 'too_large');
+    if (raw.length > (path === '/api/admin/photos' || path === '/api/submit/photo' ? 800000 : 200000)) fail(413, 'too_large');
     try { body = JSON.parse(raw || '{}') || {}; } catch { fail(400, 'bad_input'); }
   }
   await ensureSchema(env);
@@ -44,6 +45,9 @@ async function api(req, env, ctx, url) {
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     return new Response(bytes, { headers: { 'content-type': p.mime, 'cache-control': 'public, max-age=86400', 'x-content-type-options': 'nosniff' } });
   }
+
+  if (path === '/api/submit/photo' && method === 'POST') return json(await submitPhoto(req, env, body));
+  if (path === '/api/submit' && method === 'POST') return json(await submit(req, env, body));
 
   const admin = await isAdmin(req, env);
   const lang = LANGS.includes(url.searchParams.get('lang')) ? url.searchParams.get('lang') : 'ja';

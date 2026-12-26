@@ -172,7 +172,7 @@ const QUOTA = /4006|neurons|daily free allocation/i;
 
 export async function processQueue(env, max, opts) {
   const dayStart = Math.floor(now() / 864e5) * 864e5;
-  const used = (await env.DB.prepare("SELECT COUNT(*) n FROM articles WHERE created_at>=? AND origin<>'admin'").bind(dayStart).first()).n;
+  const used = (await env.DB.prepare("SELECT COUNT(*) n FROM articles WHERE created_at>=? AND origin NOT IN ('admin','user')").bind(dayStart).first()).n;
   const room = Math.min(max, opts.dailyCap - used);
   if (room <= 0) return { made: 0, errors: ['已达到每日上限'] };
   // 中途中断的条目 10 分钟后放回队列
