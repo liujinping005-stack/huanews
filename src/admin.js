@@ -5,6 +5,7 @@ import { DEFAULT_SOURCES, getOptions, runStep, MAX_PER_CATEGORY, insertArticle, 
 import { DEFAULT_SYMBOLS } from './market.js';
 import { getBanner, saveBanner } from './banner.js';
 import { getAbout, saveAbout } from './about.js';
+import { cleanFigures, getFigures, INLINE_POS } from './layout.js';
 import { listSubmissions, reviewSubmission, deleteSubmission } from './submit.js';
 
 function articleInput(b, ids) {
@@ -27,13 +28,18 @@ function articleInput(b, ids) {
 }
 
 // 只有管理员手动上传的照片；AI 抓取不会添加
-async function savePhotos(env, articleId, photos) {
+async function savePhotos(env, articleId, photos, images) {
   if (!Array.isArray(photos)) return;
-  const ids = photos.filter((p) => /^[a-f0-9]{32}$/.test(p)).slice(0, 6);
+  const figures = Array.isArray(images) ? cleanFigures(images) : await getFigures(env, articleId);
+  const ids = photos.filter((p) => /^[a-f0-9]{32}$/.test(p) && !figures.some((f) => f.photo === p)).slice(0, 6);
+  const assign = (p, pos) => env.DB.prepare('UPDATE photos SET article_id=?, pos=? WHERE id=?').bind(articleId, pos, p);
   await env.DB.batch([
     env.DB.prepare('UPDATE photos SET article_id=NULL WHERE article_id=?').bind(articleId),
-    ...ids.map((p, i) => env.DB.prepare('UPDATE photos SET article_id=?, pos=? WHERE id=?').bind(articleId, i, p)),
+    ...ids.map((p, i) => assign(p, i)),
+    ...figures.map((f, i) => assign(f.photo, INLINE_POS + i)),
     env.DB.prepare('DELETE FROM photos WHERE article_id IS NULL AND created_at<?').bind(now() - 864e5),
+    env.DB.prepare('DELETE FROM layouts WHERE article_id=?').bind(articleId),
+    ...(figures.length ? [env.DB.prepare('INSERT INTO layouts(article_id,data) VALUES(?,?)').bind(articleId, JSON.stringify(figures))] : []),
   ]);
 }
 
@@ -63,9 +69,10 @@ async function purge(env, before) {
     env.DB.prepare(`DELETE FROM remarks WHERE article_id IN (${ids})`).bind(before),
     env.DB.prepare(`DELETE FROM likes WHERE article_id IN (${ids})`).bind(before),
     env.DB.prepare(`DELETE FROM photos WHERE article_id IN (${ids})`).bind(before),
+    env.DB.prepare(`DELETE FROM layouts WHERE article_id IN (${ids})`).bind(before),
     env.DB.prepare('DELETE FROM articles WHERE created_at<?1 AND keep=0').bind(before),
   ]);
-  return { deleted: res[3].meta.changes };
+  return { deleted: res.at(-1).meta.changes };
 }
 
 export async function adminRoutes(req, env, path, body, url) {
@@ -175,25 +182,25 @@ export async function adminRoutes(req, env, path, body, url) {
   if (path === '/api/admin/articles' && m === 'POST') {
     const a = articleInput(body, ids);
     const row = await insertArticle(env, { ...a, origin: 'admin' });
-    await savePhotos(env, row.id, body.photos);
+    await savePhotos(env, row.id, body.photos, body.images);
     return json({ id: row.id });
   }
   if (path.startsWith('/api/admin/articles/') && id) {
     if (m === 'GET') {
       const r = await env.DB.prepare('SELECT * FROM articles WHERE id=?').bind(id).first();
       if (!r) fail(404, 'not_found');
-      const { results } = await env.DB.prepare('SELECT id FROM photos WHERE article_id=? ORDER BY pos').bind(id).all();
-      return json({ ...r, i18n: JSON.parse(r.i18n), photos: results.map((p) => p.id) });
+      const { results } = await env.DB.prepare('SELECT id,pos FROM photos WHERE article_id=? ORDER BY pos').bind(id).all();
+      return json({ ...r, i18n: JSON.parse(r.i18n), photos: results.filter((p) => p.pos < INLINE_POS).map((p) => p.id), images: (await getFigures(env, id)).filter((f) => results.some((p) => p.id === f.photo)) });
     }
     if (m === 'PUT') {
       const a = articleInput(body, ids);
       await env.DB.prepare('UPDATE articles SET category=?,i18n=?,source_name=?,source_url=?,status=?,keep=?,pinned=? WHERE id=?')
         .bind(a.category, JSON.stringify(a.i18n), a.source_name, a.url, a.status, a.keep ? 1 : 0, a.pinned ? 1 : 0, id).run();
-      await savePhotos(env, id, body.photos);
+      await savePhotos(env, id, body.photos, body.images);
       return json({ id });
     }
     if (m === 'DELETE') {
-      await env.DB.batch(['DELETE FROM remarks WHERE article_id=?', 'DELETE FROM likes WHERE article_id=?', 'DELETE FROM photos WHERE article_id=?', 'DELETE FROM articles WHERE id=?'].map((s) => env.DB.prepare(s).bind(id)));
+      await env.DB.batch(['DELETE FROM remarks WHERE article_id=?', 'DELETE FROM likes WHERE article_id=?', 'DELETE FROM photos WHERE article_id=?', 'DELETE FROM layouts WHERE article_id=?', 'DELETE FROM articles WHERE id=?'].map((s) => env.DB.prepare(s).bind(id)));
       return json({ ok: true });
     }
   }

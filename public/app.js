@@ -199,7 +199,7 @@ async function viewArticle(id) {
   main().innerHTML = `<article class="article"><span class="kicker">${esc(t(a.category))}</span><h1>${esc(a.title)}</h1>
     <div class="meta">${date(a.created_at)}${a.source_name ? ' · ' + esc(a.source_name) : ''} · ${a.views} ${t('views')}${a.status !== 'published' ? ` · [${esc(a.status)}]` : ''}</div>
     ${a.photos.map((p) => img(p, 'photo')).join('')}
-    <div class="body">${esc(a.body)}</div>
+    <div class="body">${bodyHtml(a.body, a.images)}</div>
     ${a.origin === 'admin' ? '' : `<div class="note">${t(a.origin === 'user' ? 'usernote' : 'ainote')}</div>`}
     ${a.source_url ? `<p><a href="${esc(a.source_url)}" target="_blank" rel="noopener noreferrer"><u>${t('source')} ↗</u></a></p>` : ''}
     <div class="actions"><button data-like class="${a.liked ? 'on' : ''}">👍 ${t('like')} ${a.likes || ''}</button><button data-save class="${saved ? 'on' : ''}">🔖 ${t('bookmark')}</button><button id="share">${t('share')}</button>${S.admin ? `<a href="#/edit/${a.id}"><button>✏️ ${t('admin')}</button></a>` : ''}</div>

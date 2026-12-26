@@ -8,6 +8,7 @@ import { publicBanner } from './banner.js';
 import { getAbout } from './about.js';
 import { LANGS } from './ai.js';
 import { getCategories } from './categories.js';
+import { getFigures, INLINE_POS } from './layout.js';
 import { submit, submitPhoto } from './submit.js';
 
 const pick = (i18n, lang) => i18n[lang] || i18n.ja || Object.values(i18n)[0];
@@ -82,10 +83,10 @@ async function api(req, env, ctx, url) {
     const [comments, likes, photos] = await env.DB.batch([
       env.DB.prepare('SELECT id,parent_id,name,body,is_admin,created_at FROM remarks WHERE article_id=? ORDER BY created_at, id LIMIT 500').bind(r.id),
       env.DB.prepare('SELECT COUNT(*) likes, COALESCE(SUM(ip_hash=?2),0) liked FROM likes WHERE article_id=?1').bind(r.id, await ipHash(req, env)),
-      env.DB.prepare('SELECT id FROM photos WHERE article_id=? ORDER BY pos').bind(r.id),
+      env.DB.prepare('SELECT id,pos FROM photos WHERE article_id=? ORDER BY pos').bind(r.id),
     ]);
     const t = pick(JSON.parse(r.i18n), lang);
-    return json({ id: r.id, category: r.category, origin: r.origin, status: r.status, title: t.title, body: t.body, source_name: r.source_name, source_url: r.source_url, created_at: r.created_at, views: r.views + 1, ...likes.results[0], comments: comments.results, photos: photos.results.map((p) => p.id) });
+    return json({ id: r.id, category: r.category, origin: r.origin, status: r.status, title: t.title, body: t.body, source_name: r.source_name, source_url: r.source_url, created_at: r.created_at, views: r.views + 1, ...likes.results[0], comments: comments.results, photos: photos.results.filter((p) => p.pos < INLINE_POS).map((p) => p.id), images: (await getFigures(env, r.id)).filter((f) => photos.results.some((p) => p.id === f.photo)) });
   }
 
   m = /^\/api\/articles\/(\d+)\/(comments|like)$/.exec(path);
