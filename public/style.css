@@ -282,3 +282,15 @@ footer{background:var(--navy);color:#cdd6ea;font-size:12px;padding:24px 0}
 .crop-box i{position:absolute;width:22px;height:22px;background:#fff;border:2px solid #1a73e8}
 .crop-box .nw{left:0;top:0;cursor:nwse-resize}.crop-box .ne{right:0;top:0;cursor:nesw-resize}
 .crop-box .sw{left:0;bottom:0;cursor:nesw-resize}.crop-box .se{right:0;bottom:0;cursor:nwse-resize}
+
+.heatpage h2{font-size:22px;border-top:3px solid var(--navy);padding-top:8px;margin:0 0 10px}
+.htabs{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+.htabs.sub button{font-size:13px;padding:3px 12px}
+.htabs .hcolor{margin-left:auto;font-size:12px}
+.htabs .meta{margin-left:auto}
+#heat{position:relative;background:#22262f;overflow:hidden}
+#heat>.empty{color:#fff}
+.hs{position:absolute;overflow:hidden}
+.hs h4{margin:0;padding:0 4px;font-size:11px;line-height:16px;color:#c3c8d4;white-space:nowrap;overflow:hidden}
+.ht{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;color:#fff;line-height:1.15;border:.5px solid #22262f;white-space:nowrap}
+.ht:hover{filter:brightness(1.18);text-decoration:none}

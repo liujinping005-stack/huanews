@@ -49,7 +49,8 @@ function chrome() {
   $('#langs').innerHTML = LANGS.map(([k, n]) => `<button data-lang="${k}" class="${k === S.lang ? 'on' : ''}">${n}</button>`).join('');
   const route = location.hash || '#/';
   const link = (h, label) => `<a href="${h}" class="${route === h ? 'on' : ''}">${label}</a>`;
-  $('#nav').innerHTML = link('#/', t('home')) + shownCats().map((c) => link(`#/c/${c}`, esc(t(c)))).join('') + link('#/c/other', esc(t('other')));
+  const ownHeat = allCats.some((c) => !c.hidden && isHeatCat(c));
+  $('#nav').innerHTML = link('#/', t('home')) + shownCats().map((c) => link(`#/c/${c}`, esc(t(c)))).join('') + link('#/c/other', esc(t('other'))) + (ownHeat ? '' : link('#/heatmap', ht().nav));
   $('#account').innerHTML = `<a href="#/saved"><button>🔖 ${t('bookmarks')}</button></a>${S.admin ? `<a href="#/admin"><button class="primary">${t('admin')}</button></a>` : ''}`;
   $('#search input').placeholder = t('search');
   $('#search button').textContent = t('search');
@@ -168,7 +169,7 @@ const empty = () => `<div class="empty">${t('empty')}</div>`;
 
 async function viewHome() {
   const lang = S.lang;
-  const cats = shownCats();
+  const cats = shownCats().filter((id) => !isHeatCat(allCats.find((c) => c.id === id)));
   const [latest, ...byCat] = await Promise.all([api(`/articles?lang=${lang}`), ...cats.map((c) => api(`/articles?lang=${lang}&cat=${c}`))]);
   if (!latest.length) return (main().innerHTML = empty());
   const [first, ...rest] = latest;
@@ -237,11 +238,13 @@ async function viewSaved() {
 
 async function render() {
   const [, page = '', arg = ''] = (location.hash || '#/').split('/');
-  $('#market').hidden = !['', 'c'].includes(page);
+  const heat = page === 'heatmap' || (page === 'c' && allCats.some((c) => c.id === arg && isHeatCat(c)));
+  $('#market').hidden = heat || !['', 'c'].includes(page);
   banner(page === '');
   chrome();
   try {
-    if (page === 'c' && allCats.some((c) => c.id === arg)) await viewList(`cat=${arg}`, t(arg));
+    if (heat) await viewHeatmap();
+    else if (page === 'c' && allCats.some((c) => c.id === arg)) await viewList(`cat=${arg}`, t(arg));
     else if (page === 's') { const q = decodeURIComponent(arg); await viewList(`q=${encodeURIComponent(q)}`, `${t('search')}: ${q}`); }
     else if (page === 'a') await viewArticle(Number(arg));
     else if (page === 'saved') await viewSaved();

@@ -4,6 +4,7 @@ import { isAdmin, login, logout, limit, ipHash } from './auth.js';
 import { adminRoutes } from './admin.js';
 import { tick } from './ingest.js';
 import { market } from './market.js';
+import { heatmap } from './heatmap.js';
 import { publicBanner } from './banner.js';
 import { getAbout } from './about.js';
 import { LANGS } from './ai.js';
@@ -59,6 +60,7 @@ async function api(req, env, ctx, url) {
   if (path === '/api/about' && method === 'GET') return json(await getAbout(env));
   if (path.startsWith('/api/admin/')) { if (!admin) fail(401, 'login_required'); return adminRoutes(req, env, path, body, url); }
 
+  if (path === '/api/heatmap') return json(await heatmap(env, ctx, url.searchParams.get('m') || 'nasdaq'));
   if (path === '/api/market') return json(await market(env, ctx, url.searchParams.get('tab') || 'us'));
 
   if (path === '/api/articles' && method === 'GET') {
