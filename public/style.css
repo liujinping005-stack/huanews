@@ -287,7 +287,8 @@ footer{background:var(--navy);color:#cdd6ea;font-size:12px;padding:24px 0}
 .htabs{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
 .htabs.sub button{font-size:13px;padding:3px 12px}
 .htabs .hcolor{margin-left:auto;font-size:12px}
-.htabs .meta{margin-left:auto}
+.htabs .hperiod{margin-left:auto;display:flex;gap:4px}
+#htime{text-align:right;margin-bottom:4px;min-height:1.6em}
 #heat{position:relative;background:#22262f;overflow:hidden}
 #heat>.empty{color:#fff}
 .hs{position:absolute;overflow:hidden}

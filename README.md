@@ -67,7 +67,7 @@ npx wrangler secret put X_BEARER_TOKEN   # 可选，见下文
 
 ### 股市热力图
 
-导航栏「ヒートマップ」：美国（NASDAQ、S&P 500）、日本（日経225）、中国（上海、深圳、香港）、EU（Euro Stoxx 50）、英国（FTSE 100），各显示主要个股。股价来自 Yahoo Finance，缓存 10 分钟。成分股和方块大小（市值概算）在 `src/heatmap.js` 里改。
+导航栏「ヒートマップ」：美国（NASDAQ、S&P 500）、日本（日経225）、中国（上海、深圳、香港）、EU（Euro Stoxx 50）、英国（FTSE 100），各显示主要个股。股价来自 Yahoo Finance，缓存 10 分钟，可切换 1天 / 1周 / 1个月。成分股和方块大小（市值概算）在 `src/heatmap.js` 里改。
 
 ### 自动抓取
 

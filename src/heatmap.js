@@ -329,10 +329,19 @@ const TTL = 10 * 60e3;
 const UA = { 'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' };
 const LIMIT = 48; // Workers 免费版每次请求最多 50 个外部请求
 
-const quoteOf = (meta) => {
+// 一次取 1 个月日线，算出 1天(c)、1周(cw，5个交易日)、1个月(cm) 的涨跌幅
+const quoteOf = (r) => {
+  const meta = r?.meta;
   const p = meta?.regularMarketPrice;
-  const prev = meta?.previousClose ?? meta?.chartPreviousClose;
-  return Number.isFinite(p) && prev > 0 ? { p, c: +(((p - prev) / prev) * 100).toFixed(2), t: (meta.regularMarketTime || 0) * 1000, cur: meta.currency } : null;
+  if (!Number.isFinite(p)) return null;
+  const offset = meta.gmtoffset || 0;
+  const day = (sec) => Math.floor((sec + offset) / 86400);
+  const closes = r.indicators?.quote?.[0]?.close || [];
+  // 最新价所在那天之前的收盘价
+  const past = (r.timestamp || []).map((t, i) => [day(t), closes[i]]).filter(([d, v]) => v > 0 && d < day(meta.regularMarketTime)).map(([, v]) => v);
+  if (!past.length) return null;
+  const pct = (base) => +(((p - base) / base) * 100).toFixed(2);
+  return { p, c: pct(past.at(-1)), cw: pct(past.at(-5) ?? past[0]), cm: pct(meta.chartPreviousClose > 0 ? meta.chartPreviousClose : past[0]), t: (meta.regularMarketTime || 0) * 1000, cur: meta.currency };
 };
 async function get(url) {
   const res = await fetch(url, { headers: UA, signal: AbortSignal.timeout(8000) });
@@ -348,16 +357,16 @@ async function fetchAll(symbols) {
     used++;
     try {
       const part = symbols.slice(i, i + 20).map(encodeURIComponent).join(',');
-      const data = await get(`https://query1.finance.yahoo.com/v7/finance/spark?symbols=${part}&range=1d&interval=1d`);
-      for (const r of data.spark.result) { const q = quoteOf(r.response?.[0]?.meta); if (q) out[r.symbol] = q; }
+      const data = await get(`https://query1.finance.yahoo.com/v7/finance/spark?symbols=${part}&range=1mo&interval=1d`);
+      for (const r of data.spark.result) { const q = quoteOf(r.response?.[0]); if (q) out[r.symbol] = q; }
     } catch (e) { console.log('spark', e.message); }
   }
   const rest = symbols.filter((s) => !out[s]).slice(0, LIMIT - used);
   for (let i = 0; i < rest.length; i += 6) {
     await Promise.all(rest.slice(i, i + 6).map(async (s) => {
       try {
-        const data = await get(`https://query2.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(s)}?range=1d&interval=1d`);
-        const q = quoteOf(data.chart.result[0].meta);
+        const data = await get(`https://query2.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(s)}?range=1mo&interval=1d`);
+        const q = quoteOf(data.chart.result[0]);
         if (q) out[s] = q;
       } catch (e) { console.log(s, e.message); }
     }));
@@ -368,7 +377,7 @@ async function fetchAll(symbols) {
 export async function heatmap(env, ctx, id) {
   if (!Object.hasOwn(HEATMAPS, id)) fail(400, 'bad_input');
   const list = HEATMAPS[id];
-  const key = `heat:${id}`;
+  const key = `heat2:${id}`;
   const row = await env.DB.prepare('SELECT data,updated_at FROM quotes WHERE symbol=?').bind(key).first();
   const save = (data, at) => env.DB.prepare('INSERT OR REPLACE INTO quotes(symbol,data,updated_at) VALUES(?,?,?)').bind(key, data, at).run();
   let quotes = row ? JSON.parse(row.data) : {};
