@@ -60,10 +60,11 @@ function heatTile(r) {
   const color = known && v !== 0 ? `color-mix(in srgb,var(--${v > 0 ? 'up' : 'down'}) ${Math.max(22, strength)}%,#414654)` : '#414654';
   const pct = known ? `${v > 0 ? '+' : ''}${v.toFixed(2)}%` : '—';
   const label = /^[\x20-\x7e]+$/.test(s.n) && s.n.length > 8 && r.dx < 100 ? s.s.split('.')[0] : s.n; // 小方块里长名字换成代码
-  const width = [...label].reduce((a, ch) => a + (ch.charCodeAt(0) > 255 ? 1 : 0.62), 0);
+  const width = [...label].reduce((a, ch) => a + (ch.charCodeAt(0) > 255 ? 1 : 0.72), 0);
   const size = Math.min(30, (r.dx - 6) / width, r.dy / 3);
+  const pctSize = Math.min(Math.max(9, size * 0.75), (r.dx - 4) / (pct.length * 0.62)); // 涨跌幅也不能超出方块
   const tip = `${s.n} (${s.s})  ${pct}${s.p != null ? `  ${s.p.toLocaleString('en-US')} ${s.cur || ''}` : ''}`;
-  return `<a class="ht" href="https://finance.yahoo.com/quote/${encodeURIComponent(s.s)}" target="_blank" rel="noopener" title="${esc(tip)}" style="${heatBox(r)};background:${color}">${size >= 8 ? `<b style="font-size:${size.toFixed(1)}px">${esc(label)}</b>${r.dy > size * 2.3 ? `<span style="font-size:${Math.max(9, size * 0.75).toFixed(1)}px">${pct}</span>` : ''}` : ''}</a>`;
+  return `<a class="ht" href="https://finance.yahoo.com/quote/${encodeURIComponent(s.s)}" target="_blank" rel="noopener" title="${esc(tip)}" style="${heatBox(r)};background:${color}">${size >= 8 ? `<b style="font-size:${size.toFixed(1)}px">${esc(label)}</b>${r.dy > size * 2.3 && pctSize >= 7 ? `<span style="font-size:${pctSize.toFixed(1)}px">${pct}</span>` : ''}` : ''}</a>`;
 }
 
 function drawHeat(data) {

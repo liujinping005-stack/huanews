@@ -34,12 +34,19 @@ const guard = (fn) => async (...a) => { try { await fn(...a); } catch (e) { toas
 
 const avatar = (name) => `<span class="avatar">${esc([...(name || '?')][0].toUpperCase())}</span>`;
 
+// 手机上放不下的长地名用缩写
+const ZONE_SHORT = { ja: { newyork: 'NY', washington: 'DC', california: 'CA' }, en: { newyork: 'NY', washington: 'DC', california: 'CA' } };
 function clocks() {
+  const d = new Date();
+  const ymd = (timeZone) => Date.parse(new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d));
+  const here = ymd(); // 访问者自己所在地的日期
   $('#clocks').innerHTML = ZONES.map(([k, tz]) => {
-    const d = new Date();
-    const time = new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hour12: false }).format(d);
-    const day = new Intl.DateTimeFormat(S.lang, { timeZone: tz, month: 'numeric', day: 'numeric' }).format(d);
-    return `<span><small>${t(k)} ${day}</small><b>${time}</b></span>`;
+    const time = new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d);
+    const night = time < '06' || time >= '18';
+    const diff = Math.round((ymd(tz) - here) / 864e5); // 和本地不是同一天时标 -1 / +1
+    const full = t(k);
+    const day = new Intl.DateTimeFormat(S.lang, { timeZone: tz, month: 'numeric', day: 'numeric', weekday: 'short' }).format(d);
+    return `<span class="${night ? 'night' : ''}" title="${esc(`${full} ${day}`)}"><small><i>${full}</i><u>${ZONE_SHORT[S.lang]?.[k] || full}</u></small><b>${time}${diff ? `<sup>${diff > 0 ? '+' : ''}${diff}</sup>` : ''}</b></span>`;
   }).join('');
 }
 
