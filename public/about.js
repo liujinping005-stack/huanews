@@ -108,7 +108,7 @@ addEventListener('beforeunload', (e) => { if (dirty) e.preventDefault(); });
 addEventListener('keydown', (e) => editorKeys?.(e));
 addEventListener('paste', (e) => editorKeys?.(e));
 
-const textItem = (extra = {}) => ({ type: 'text', x: 300, y: 80, w: 400, h: 60, text: '双击输入文字', font: 'default', size: 22, color: '#151515', fill: '', align: 'left', bold: false, italic: false, line: 1.6, ...extra });
+const textItem = (extra = {}) => ({ type: 'text', x: 300, y: 80, w: 400, h: 60, text: tr('双击输入文字'), font: 'default', size: 22, color: '#151515', fill: '', align: 'left', bold: false, italic: false, line: 1.6, ...extra });
 const template = () => ({ height: 900, items: [
   textItem({ x: 100, y: 40, w: 800, h: 70, text: '創立者について', size: 40, font: 'mincho', bold: true, align: 'center' }),
   { type: 'line', x: 100, y: 130, w: 800, h: 3, color: '#10264f' },
@@ -158,16 +158,16 @@ async function mountAbout(saved) {
     draft = JSON.parse(JSON.stringify({ mode: 'canvas', height: base.height, bg: saved.bg || '#ffffff', mobile: 'scale', items: base.items }));
     sel = -1; undoStack = []; redoStack = [];
   }
-  root.innerHTML = `<p class="note">像 PPT 一样：拖动来移动，拖四周的小方块改大小，<b>双击文字</b>直接打字。图片也可以直接拖进画布或粘贴。改完点“保存页面”才会公开。这是公开页面，不想公开的内容不要写。</p>
+  root.innerHTML = `<p class="note">${tr('像 PPT 一样：拖动来移动，拖四周的小方块改大小，')}<b>${tr('双击文字')}</b>${tr('直接打字。图片也可以直接拖进画布或粘贴。改完点“保存页面”才会公开。这是公开页面，不想公开的内容不要写。')}</p>
     <div class="cv-bar">
-      <button type="button" data-act="text">＋文字</button><label class="cv-file">＋图片<input type="file" accept="image/*" multiple data-cvfile></label><button type="button" data-act="line">＋线条</button>
-      <button type="button" data-act="undo">↶ 撤销</button><button type="button" data-act="redo">↷ 重做</button>
-      <label>背景 <input type="color" data-page="bg"></label>
-      <button type="button" data-act="template">套用模板</button><button type="button" class="primary" data-act="save">保存页面</button>
+      <button type="button" data-act="text">${tr('＋文字')}</button><label class="cv-file">${tr('＋图片')}<input type="file" accept="image/*" multiple data-cvfile></label><button type="button" data-act="line">${tr('＋线条')}</button>
+      <button type="button" data-act="undo">${tr('↶ 撤销')}</button><button type="button" data-act="redo">${tr('↷ 重做')}</button>
+      <label>${tr('背景')} <input type="color" data-page="bg"></label>
+      <button type="button" data-act="template">${tr('套用模板')}</button><button type="button" class="primary" data-act="save">${tr('保存页面')}</button>
     </div>
     <div class="cv-bar cv-props"></div>
     <div class="cv-wrap cv-edit"><div class="cv"></div></div>
-    <button type="button" class="cv-grow" title="上下拖动改变页面高度">⇕ 拖这里改变页面高度</button>`;
+    <button type="button" class="cv-grow" title="${tr('上下拖动改变页面高度')}">${tr('⇕ 拖这里改变页面高度')}</button>`;
   const wrap = $('.cv-wrap', root), cv = $('.cv', root), props = $('.cv-props', root);
   const it = () => draft.items[sel];
   const scale = () => Number(wrap.dataset.scale) || 1;
@@ -177,18 +177,18 @@ async function mountAbout(saved) {
 
   function drawProps() {
     const i = it();
-    if (!i) { props.innerHTML = '<span class="meta">点一下画布上的文字或图片，这里会出现大小、颜色等设置。</span>'; return; }
-    const pos = [['x', '左'], ['y', '上'], ['w', '宽'], ['h', '高']].map(([k, n]) => `<label>${n} <input type="number" data-k="${k}" value="${Math.round(i[k])}"></label>`).join('');
+    if (!i) { props.innerHTML = `<span class="meta">${tr('点一下画布上的文字或图片，这里会出现大小、颜色等设置。')}</span>`; return; }
+    const pos = [['x', tr('左')], ['y', tr('上')], ['w', tr('宽')], ['h', tr('高')]].map(([k, n]) => `<label>${n} <input type="number" data-k="${k}" value="${Math.round(i[k])}"></label>`).join('');
     let own = '';
-    if (i.type === 'text') own = `<label>字体 <select data-k="font">${option(Object.entries(ABOUT_FONTS).map(([k, v]) => [k, v[0]]), i.font)}</select></label>
-      <button type="button" data-act="smaller">A−</button><label>字号 <input type="number" data-k="size" value="${i.size}" min="8" max="200"></label><button type="button" data-act="bigger">A＋</button>
+    if (i.type === 'text') own = `<label>${tr('字体')} <select data-k="font">${option(Object.entries(ABOUT_FONTS).map(([k, v]) => [k, tr(v[0])]), i.font)}</select></label>
+      <button type="button" data-act="smaller">A−</button><label>${tr('字号')} <input type="number" data-k="size" value="${i.size}" min="8" max="200"></label><button type="button" data-act="bigger">${tr('A＋')}</button>
       <button type="button" data-toggle="bold" class="${i.bold ? 'on' : ''}"><b>B</b></button><button type="button" data-toggle="italic" class="${i.italic ? 'on' : ''}"><i>I</i></button>
-      <label>对齐 <select data-k="align">${option([['left', '靠左'], ['center', '居中'], ['right', '靠右']], i.align)}</select></label>
-      <label>行距 <input type="number" data-k="line" value="${i.line}" min="1" max="3" step="0.1"></label>
-      <label>文字色 <input type="color" data-k="color" value="${esc(i.color)}"></label><label>底色 <input type="color" data-k="fill" value="${esc(i.fill || '#ffffff')}"></label><button type="button" data-act="nofill">无底色</button>`;
-    if (i.type === 'image') own = `<label>形状 <select data-k="shape">${option([['square', '直角'], ['round', '圆角'], ['circle', '圆形']], i.shape)}</select></label><label>显示 <select data-k="fit">${option([['cover', '填满（会裁边）'], ['contain', '完整显示']], i.fit)}</select></label>`;
-    if (i.type === 'line') own = `<label>颜色 <input type="color" data-k="color" value="${esc(i.color)}"></label>`;
-    props.innerHTML = `${own}${pos}<button type="button" data-act="center">水平居中</button><button type="button" data-act="front">移到最前</button><button type="button" data-act="back">移到最后</button><button type="button" data-act="copy">复制</button><button type="button" class="danger" data-act="delete">删除</button>`;
+      <label>${tr('对齐')} <select data-k="align">${option([['left', tr('靠左')], ['center', tr('居中')], ['right', tr('靠右')]], i.align)}</select></label>
+      <label>${tr('行距')} <input type="number" data-k="line" value="${i.line}" min="1" max="3" step="0.1"></label>
+      <label>${tr('文字色')} <input type="color" data-k="color" value="${esc(i.color)}"></label><label>${tr('底色')} <input type="color" data-k="fill" value="${esc(i.fill || '#ffffff')}"></label><button type="button" data-act="nofill">${tr('无底色')}</button>`;
+    if (i.type === 'image') own = `<label>${tr('形状')} <select data-k="shape">${option([['square', tr('直角')], ['round', tr('圆角')], ['circle', tr('圆形')]], i.shape)}</select></label><label>${tr('显示')} <select data-k="fit">${option([['cover', tr('填满（会裁边）')], ['contain', tr('完整显示')]], i.fit)}</select></label>`;
+    if (i.type === 'line') own = `<label>${tr('颜色')} <input type="color" data-k="color" value="${esc(i.color)}"></label>`;
+    props.innerHTML = `${own}${pos}<button type="button" data-act="center">${tr('水平居中')}</button><button type="button" data-act="front">${tr('移到最前')}</button><button type="button" data-act="back">${tr('移到最后')}</button><button type="button" data-act="copy">${tr('复制')}</button><button type="button" class="danger" data-act="delete">${tr('删除')}</button>`;
   }
   function select(n) {
     sel = n;
@@ -211,7 +211,7 @@ async function mountAbout(saved) {
     const list = [...files].filter((f) => f.type.startsWith('image/'));
     if (!list.length) return;
     const save = $('[data-act="save"]', root);
-    save.disabled = true; save.textContent = '照片上传中…';
+    save.disabled = true; save.textContent = tr('照片上传中…');
     try {
       let n = 0;
       for (const file of list) {
@@ -224,7 +224,7 @@ async function mountAbout(saved) {
         add({ type: 'image', x, y, w, h, photo: id, shape: 'square', fit: 'cover' });
         n++;
       }
-    } finally { save.disabled = false; save.textContent = '保存页面'; }
+    } finally { save.disabled = false; save.textContent = tr('保存页面'); }
   }
 
   function startEdit(el) {
@@ -322,7 +322,7 @@ async function mountAbout(saved) {
     line: () => add({ type: 'line', x: 200, y: visibleY(), w: 600, h: 3, color: '#10264f' }),
     undo: () => history(undoStack, redoStack),
     redo: () => history(redoStack, undoStack),
-    template: () => { if (draft.items.length && !confirm('用模板替换现在的内容吗？（可以撤销）')) return; remember(); Object.assign(draft, template()); sel = -1; draw(); },
+    template: () => { if (draft.items.length && !confirm(tr('用模板替换现在的内容吗？（可以撤销）'))) return; remember(); Object.assign(draft, template()); sel = -1; draw(); },
     delete: () => { if (!it()) return; remember(); draft.items.splice(sel, 1); sel = -1; draw(); },
     copy: () => { if (it()) add({ ...it(), x: it().x + 24, y: it().y + 24 }); },
     front: () => { if (!it()) return; remember(); draft.items.push(...draft.items.splice(sel, 1)); sel = draft.items.length - 1; draw(); },

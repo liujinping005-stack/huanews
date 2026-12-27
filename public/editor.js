@@ -58,7 +58,7 @@ function textOf(root) {
 const ratioOf = (src) => new Promise((resolve, reject) => {
   const im = new Image();
   im.onload = () => resolve(im.naturalWidth / im.naturalHeight);
-  im.onerror = () => reject(new Error('这张照片读不出来'));
+  im.onerror = () => reject(new Error(tr('这张照片读不出来')));
   im.src = src;
 });
 async function uploadPhoto(file) {
@@ -88,28 +88,28 @@ async function viewEditor(id) {
   const st = newsDraft;
   const m = st.meta;
   const tool = (act, label, title = '') => `<button type="button" data-act="${act}" title="${title}">${label}</button>`;
-  main().innerHTML = `<div class="panel wide editor"><h2>${id ? '编辑新闻' : '写新闻'}</h2>
-  ${restored ? '<p class="note">这里是上次还没保存的内容。<button type="button" class="link" id="discard">放弃修改，重新载入</button></p>' : ''}
+  main().innerHTML = `<div class="panel wide editor"><h2>${id ? tr('编辑新闻') : tr('写新闻')}</h2>
+  ${restored ? `<p class="note">${tr('这里是上次还没保存的内容。')}<button type="button" class="link" id="discard">${tr('放弃修改，重新载入')}</button></p>` : ''}
   <form id="edit">
-    <label>栏目</label><select name="category">${catOptions(m.category)}</select>
-    <label>顶部照片（可不加，最多 6 张，第一张作封面，显示在正文上面）</label><input type="file" id="photo" accept="image/*" multiple><div id="thumbs" class="thumbs"></div>
-    <p class="note">写正文：先点一下文字里要放图的位置，再点“插入图片”，图片会放在光标所在段落的下面。点图片可以调大小、位置和裁剪，拖动图片可以换位置。四种语言共用同一套图片版式。</p>
+    <label>${tr('栏目')}</label><select name="category">${catOptions(m.category)}</select>
+    <label>${tr('顶部照片（可不加，最多 6 张，第一张作封面，显示在正文上面）')}</label><input type="file" id="photo" accept="image/*" multiple><div id="thumbs" class="thumbs"></div>
+    <p class="note">${tr('写正文：先点一下文字里要放图的位置，再点“插入图片”，图片会放在光标所在段落的下面。点图片可以调大小、位置和裁剪，拖动图片可以换位置。四种语言共用同一套图片版式。')}</p>
     <div class="ed-langs">${LANGS.map(([k, n]) => `<button type="button" data-edlang="${k}">${n}</button>`).join('')}</div>
-    <input id="etitle" placeholder="标题" maxlength="200">
+    <input id="etitle" placeholder="${tr('标题')}" maxlength="200">
     <div class="ed-bar">
-      <label class="cv-file">🖼 插入图片<input type="file" id="inline" accept="image/*" multiple></label>
+      <label class="cv-file">${tr('🖼 插入图片')}<input type="file" id="inline" accept="image/*" multiple></label>
       <span id="imgtools" hidden>
-        ${tool('left', '靠左')}${tool('center', '居中')}${tool('right', '靠右')}${tool('wrapL', '左图右文')}${tool('wrapR', '右图左文')}
-        <label>大小 <input type="range" id="size" min="15" max="100"><output id="sizev"></output></label>
-        ${tool('up', '↑', '上移一段')}${tool('down', '↓', '下移一段')}${tool('crop', '✂️ 裁剪')}<button type="button" data-act="remove" class="danger">删除图片</button>
+        ${tool('left', tr('靠左'))}${tool('center', tr('居中'))}${tool('right', tr('靠右'))}${tool('wrapL', tr('左图右文'))}${tool('wrapR', tr('右图左文'))}
+        <label>${tr('大小')} <input type="range" id="size" min="15" max="100"><output id="sizev"></output></label>
+        ${tool('up', '↑', tr('上移一段'))}${tool('down', '↓', tr('下移一段'))}${tool('crop', tr('✂️ 裁剪'))}<button type="button" data-act="remove" class="danger">${tr('删除图片')}</button>
       </span>
     </div>
     <div class="article"><div class="body ed-doc" id="doc"></div></div>
     <button type="button" id="tr"></button>
-    ${field('source_name', '来源名称（可空）', 'text', `value="${esc(m.source_name)}"`)}${field('source_url', '来源链接（可空）', 'url', `value="${esc(m.source_url)}"`)}
-    <label>状态</label><select name="status">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${m.status === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
-    <p><label class="inline"><input type="checkbox" name="pinned" ${m.pinned ? 'checked' : ''}>置顶</label><label class="inline"><input type="checkbox" name="keep" ${m.keep ? 'checked' : ''}>永久保存（批量删除时保留）</label></p>
-    <div class="actions"><button class="primary" id="esave">保存</button>${id ? '<button type="button" id="del" class="danger">删除这条新闻</button>' : ''}</div></form></div>`;
+    ${field('source_name', tr('来源名称（可空）'), 'text', `value="${esc(m.source_name)}"`)}${field('source_url', tr('来源链接（可空）'), 'url', `value="${esc(m.source_url)}"`)}
+    <label>${tr('状态')}</label><select name="status">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${m.status === k ? 'selected' : ''}>${tr(v)}</option>`).join('')}</select>
+    <p><label class="inline"><input type="checkbox" name="pinned" ${m.pinned ? 'checked' : ''}>${tr('置顶')}</label><label class="inline"><input type="checkbox" name="keep" ${m.keep ? 'checked' : ''}>${tr('永久保存（批量删除时保留）')}</label></p>
+    <div class="actions"><button class="primary" id="esave">${tr('保存')}</button>${id ? `<button type="button" id="del" class="danger">${tr('删除这条新闻')}</button>` : ''}</div></form></div>`;
 
   const f = $('#edit');
   const doc = $('#doc');
@@ -158,10 +158,10 @@ async function viewEditor(id) {
     touched = false; sel = -1; caret = null;
     f.querySelectorAll('[data-edlang]').forEach((b) => { b.classList.toggle('on', b.dataset.edlang === st.lang); });
     $('#etitle').value = st.titles[st.lang];
-    $('#tr').textContent = `从${LANGS.find(([k]) => k === st.lang)[1]}翻译到其他语言`;
+    $('#tr').textContent = tr('从{lang}翻译到其他语言', { lang: LANGS.find(([k]) => k === st.lang)[1] });
     draw();
   }
-  const thumbs = () => { $('#thumbs').innerHTML = st.photos.map((p, i) => `<figure>${img(p, '')}<button type="button" data-inline="${i}">放进正文</button> <button type="button" data-drop="${i}">移除</button></figure>`).join(''); };
+  const thumbs = () => { $('#thumbs').innerHTML = st.photos.map((p, i) => `<figure>${img(p, '')}<button type="button" data-inline="${i}">${tr('放进正文')}</button> <button type="button" data-drop="${i}">${tr('移除')}</button></figure>`).join(''); };
 
   // 在光标所在段落的下面放图片（选中了图片时，放在它下面）
   function insert(list) {
@@ -186,7 +186,7 @@ async function viewEditor(id) {
   }
   async function addFiles(files) {
     const room = INLINE_MAX - st.images.length;
-    if (files.length > room) toast(`正文最多 ${INLINE_MAX} 张图片`);
+    if (files.length > room) toast(tr('正文最多 {n} 张图片', { n: INLINE_MAX }));
     const lang = st.lang;
     const list = [];
     busy++; $('#esave').disabled = true;
@@ -362,7 +362,7 @@ async function viewEditor(id) {
     const { drop, inline } = e.target.dataset;
     if (drop !== undefined) { st.photos.splice(Number(drop), 1); st.dirty = true; thumbs(); }
     if (inline !== undefined) {
-      if (st.images.length >= INLINE_MAX) return toast(`正文最多 ${INLINE_MAX} 张图片`);
+      if (st.images.length >= INLINE_MAX) return toast(tr('正文最多 {n} 张图片', { n: INLINE_MAX }));
       const photo = st.photos[Number(inline)];
       const r = await ratioOf(`/api/photos/${photo}`);
       st.photos = st.photos.filter((p) => p !== photo);
@@ -380,20 +380,20 @@ async function viewEditor(id) {
   $('#tr').addEventListener('click', guard(async (e) => {
     sync();
     const from = st.lang, b = e.target, old = b.textContent;
-    if (!st.titles[from].trim()) return toast('请先填这种语言的标题');
-    b.disabled = true; b.textContent = '翻译中…';
+    if (!st.titles[from].trim()) return toast(tr('请先填这种语言的标题'));
+    b.disabled = true; b.textContent = tr('翻译中…');
     try {
       const { i18n } = await api('/admin/translate', 'POST', { from, title: st.titles[from], body: st.bodies[from] });
       for (const [k] of LANGS) if (k !== from) { st.titles[k] = i18n[k].title; st.bodies[k] = i18n[k].body; }
       st.dirty = true;
-      toast('翻译好了，请切换语言看一眼');
+      toast(tr('翻译好了，请切换语言看一眼'));
     } finally { b.disabled = false; b.textContent = old; }
   }));
   f.addEventListener('submit', (e) => {
     e.preventDefault();
-    if (busy) return toast('图片还在上传，请稍等');
+    if (busy) return toast(tr('图片还在上传，请稍等'));
     sync();
-    if (!Object.values(st.titles).some((x) => x.trim())) return toast('请至少填一种语言的标题');
+    if (!Object.values(st.titles).some((x) => x.trim())) return toast(tr('请至少填一种语言的标题'));
     const d = Object.fromEntries(new FormData(f));
     guard(async () => {
       const i18n = Object.fromEntries(LANGS.map(([k]) => [k, { title: st.titles[k], body: st.bodies[k] }]));
@@ -419,8 +419,8 @@ function openCrop(im, done) {
   const mask = document.createElement('div');
   mask.className = 'crop-mask';
   mask.innerHTML = `<div class="crop-panel"><div class="crop-stage"><img src="/api/photos/${esc(im.photo)}" alt="" draggable="false"><div class="crop-box">${['nw', 'ne', 'sw', 'se'].map((k) => `<i class="${k}" data-h="${k}"></i>`).join('')}</div></div>
-    <div class="actions"><label>比例 <select><option value="0">自由</option><option value="${im.r}">原图</option><option value="${16 / 9}">16:9</option><option value="${4 / 3}">4:3</option><option value="1">1:1</option><option value="0.75">3:4</option></select></label>
-    <button type="button" class="primary" data-ok>确定</button><button type="button" data-reset>整张</button><button type="button" data-cancel>取消</button></div></div>`;
+    <div class="actions"><label>${tr('比例')} <select><option value="0">${tr('自由')}</option><option value="${im.r}">${tr('原图')}</option><option value="${16 / 9}">16:9</option><option value="${4 / 3}">4:3</option><option value="1">1:1</option><option value="0.75">3:4</option></select></label>
+    <button type="button" class="primary" data-ok>${tr('确定')}</button><button type="button" data-reset>${tr('整张')}</button><button type="button" data-cancel>${tr('取消')}</button></div></div>`;
   document.body.append(mask);
   const stage = $('.crop-stage', mask);
   const box = $('.crop-box', mask);
