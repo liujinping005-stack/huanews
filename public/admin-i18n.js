@@ -1,6 +1,16 @@
 // 管理界面的日语、英语对照：'中文原文': [日本語, English]
 // 代码里写 tr('中文原文')，没有对照的语言（简体、繁体）直接显示中文
 const AT = {
+  "📢 公告": ["📢 お知らせ", "📢 Announcement"],
+  "公告": ["お知らせ", "Announcement"],
+  "打开网站时会弹出这个公告框，访客点右上角的 ✕ 关闭。只写一种语言，保存时自动翻译成其他三种。": ["サイトを開くとこのお知らせが表示されます。右上の ✕ で閉じます。1つの言語で書けば、保存時に他の3言語へ自動翻訳します。", "This box pops up when the site is opened; visitors close it with ✕ at the top right. Write in one language; the other three are translated on save."],
+  "显示公告": ["お知らせを表示する", "Show announcement"],
+  "你写的语言": ["入力する言語", "Language you write in"],
+  "公告内容": ["お知らせ本文", "Announcement text"],
+  "保存公告": ["お知らせを保存", "Save announcement"],
+  "请先写公告内容": ["先にお知らせ本文を入力してください", "Write the announcement first"],
+  "已保存，但有语言没翻译成功，再点一次保存可重试": ["保存しましたが、翻訳に失敗した言語があります。もう一度保存すると再試行します", "Saved, but some translations failed. Save again to retry"],
+  "已保存": ["保存しました", "Saved"],
   "管理员密码": ["管理者パスワード", "Admin password"],
   "管理员登录": ["管理者ログイン", "Admin sign-in"],
   "进入管理界面": ["管理画面に入る", "Sign in"],

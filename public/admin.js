@@ -4,7 +4,7 @@ const catOptions = (sel) => allIds().map((c) => `<option value="${c}" ${c === se
 const STATUS = { published: '已发布', draft: '草稿', hidden: '隐藏' };
 const ORIGIN = { ai: 'AI抓取', x: 'X', admin: '手动', user: '投稿' };
 
-const ADMIN_TABS = [['overview', '📊 概览'], ['subs', '📮 投稿审核'], ['cats', '🗂 栏目管理'], ['banner', '🖼 顶部轮播'], ['about', '👤 創立者について'], ['news', '📰 新闻管理'], ['comments', '💬 评论管理'], ['import', '🔗 贴链接'], ['settings', '⚙️ 设置']];
+const ADMIN_TABS = [['overview', '📊 概览'], ['subs', '📮 投稿审核'], ['cats', '🗂 栏目管理'], ['banner', '🖼 顶部轮播'], ['notice', '📢 公告'], ['about', '👤 創立者について'], ['news', '📰 新闻管理'], ['comments', '💬 评论管理'], ['import', '🔗 贴链接'], ['settings', '⚙️ 设置']];
 
 function viewLogin() {
   main().innerHTML = `<div class="panel"><h2>${tr('管理员登录')}</h2><form id="login">${field('password', tr('管理员密码'), 'password', 'required autocomplete="current-password"')}<button class="primary full">${tr('进入管理界面')}</button></form></div>`;
@@ -35,6 +35,7 @@ async function viewAdmin(tab = location.hash.split('/')[2] || 'overview') {
     ${storageBlock(st.storage)}</div>
   <div class="panel wide" data-pane="subs"><h2>${tr('投稿审核')}</h2><div id="subs"></div></div>
   <div class="panel wide" data-pane="cats"><h2>${tr('栏目管理')}</h2><div id="cats"></div></div>
+  <div class="panel wide" data-pane="notice"><h2>${tr('公告')}</h2><div id="noticeEditor"></div></div>
   <div class="panel wide" data-pane="banner"><h2>${tr('顶部轮播')}</h2><div id="banner"></div></div>
   <div class="panel wide" data-pane="about"><h2>${tr('創立者について')}</h2><div id="aboutEditor"></div></div>
   <div class="panel wide" data-pane="import"><h2>${tr('贴链接生成新闻')}</h2><p class="meta">${tr('把 X 帖子链接贴进来（或直接贴文字），AI 写成四种语言的草稿。不需要付费的 X 接口。')}</p>
@@ -69,6 +70,7 @@ async function viewAdmin(tab = location.hash.split('/')[2] || 'overview') {
   mountCats(cats);
   mountSubs(subs);
   mountBanner(bn);
+  mountNotice();
   mountAbout(about);
   $('#run').addEventListener('click', guard(async (e) => {
     const b = e.target;

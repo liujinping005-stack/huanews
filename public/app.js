@@ -278,6 +278,7 @@ async function start() {
   try { S.admin = (await api('/me')).admin; } catch (e) { toast(e.message); }
   window.addEventListener('hashchange', () => { render(); scrollTo(0, 0); });
   render();
+  showNotice();
   $('#quotes').addEventListener('pointerenter', (e) => { hovering = e.pointerType === 'mouse'; });
   $('#quotes').addEventListener('pointerleave', () => { hovering = false; });
   setInterval(rotate, ROTATE_MS);

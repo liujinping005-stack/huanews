@@ -308,3 +308,12 @@ footer{background:var(--navy);color:#cdd6ea;font-size:12px;padding:24px 0}
 .hs h4{margin:0;padding:0 4px;font-size:11px;line-height:16px;color:#c3c8d4;white-space:nowrap;overflow:hidden}
 .ht{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;color:#fff;line-height:1.15;border:.5px solid #22262f;white-space:nowrap}
 .ht:hover{filter:brightness(1.18);text-decoration:none}
+
+/* 公告弹窗 */
+.notice{position:fixed;inset:0;z-index:1000;background:rgba(8,20,45,.55);display:flex;align-items:center;justify-content:center;padding:20px}
+.notice-box{position:relative;width:100%;max-width:460px;max-height:80vh;overflow:auto;background:#fff;color:#151515;border-radius:12px;border-top:4px solid #10264f;padding:24px 22px 18px;box-shadow:0 12px 40px rgba(0,0,0,.3)}
+.notice-box h2{margin:0 36px 10px 0;font-size:20px;color:#10264f}
+.notice-box p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7}
+.notice-box h2+p{margin-top:8px}
+.notice-box>p:first-of-type:nth-child(2){margin-top:20px}
+.notice-x{position:absolute;top:8px;right:8px;width:36px;height:36px;padding:0;border:0;background:none;font-size:20px;color:#666;cursor:pointer}
