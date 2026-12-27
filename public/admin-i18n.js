@@ -1,6 +1,13 @@
 // 管理界面的日语、英语对照：'中文原文': [日本語, English]
 // 代码里写 tr('中文原文')，没有对照的语言（简体、繁体）直接显示中文
 const AT = {
+  "查找重复新闻": ["重複ニュースを探す", "Find duplicate news"],
+  "查找中…": ["検索中…", "Searching…"],
+  "没有找到重复新闻": ["重複は見つかりませんでした", "No duplicates found"],
+  "找到 {n} 条可能重复的新闻。不想删的请取消勾选；删除后无法恢复。": ["重複の可能性がある記事が {n} 件あります。残すものはチェックを外してください。削除は元に戻せません。", "{n} possible duplicates. Untick any to keep; deletion cannot be undone."],
+  "删除勾选的新闻": ["チェックした記事を削除", "Delete ticked articles"],
+  "保留：": ["残す：", "Keeping: "],
+  "确定删除 {n} 条新闻吗？无法恢复。": ["{n} 件の記事を削除しますか？元に戻せません。", "Delete {n} articles? This cannot be undone."],
   "🤖 AI 编辑部": ["🤖 AI 編集部", "🤖 AI desk"],
   "AI 编辑部": ["AI 編集部", "AI desk"],
   "在这里告诉 AI 你最近关注什么、不想看什么、你的立场。它会整理成下面的「编辑方针」，之后抓新闻和做周刊都照着选。AI 只调整选题和侧重，不会改动事实。": ["最近の関心、載せたくない話題、あなたの立場を AI に伝えてください。下の「編集方針」にまとめ、以後のニュース取得と週刊はそれに従います。調整するのは話題と力点だけで、事実は変えません。", "Tell the AI what you follow, what you don’t want, and your stance. It turns this into the editorial policy below, used for fetched news and the weekly. It changes selection and emphasis only, never facts."],

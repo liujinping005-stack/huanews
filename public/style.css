@@ -330,3 +330,7 @@ footer{background:var(--navy);color:#cdd6ea;font-size:12px;padding:24px 0}
 .aichat-msg.me{align-self:flex-end;background:#10264f;color:#fff}
 #aiform textarea,#policy{width:100%}
 .aifiltered{padding-left:1.2em;line-height:1.7}
+.duplist{list-style:none;padding:0;max-height:460px;overflow:auto}
+.duplist li{padding:8px 0;border-bottom:1px solid var(--line)}
+.duplist label{display:flex;gap:10px;align-items:flex-start}
+.duplist input{width:auto;flex:none;margin-top:5px}

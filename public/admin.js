@@ -42,7 +42,7 @@ async function viewAdmin(tab = location.hash.split('/')[2] || 'overview') {
   <div class="panel wide" data-pane="about"><h2>${tr('創立者について')}</h2><div id="aboutEditor"></div></div>
   <div class="panel wide" data-pane="import"><h2>${tr('贴链接生成新闻')}</h2><p class="meta">${tr('把 X 帖子链接贴进来（或直接贴文字），AI 写成四种语言的草稿。不需要付费的 X 接口。')}</p>
     <form id="import">${field('url', tr('链接'))}<label>${tr('文字（链接抓不到时填写）')}</label><textarea name="text" rows="3"></textarea><label>${tr('栏目')}</label><select name="category"><option value="">${tr('让 AI 判断')}</option>${catOptions('')}</select><p><button class="primary">${tr('生成草稿')}</button></p></form></div>
-  <div class="panel wide" data-pane="news"><h2>${tr('新闻管理')}</h2><div class="scroll"><table>${arts.map((a) => `<tr><td>${date(a.created_at)}</td><td>${tr(ORIGIN[a.origin] || '')}</td><td><a href="#/a/${a.id}">${esc((a.i18n[S.lang] || a.i18n.ja || Object.values(a.i18n)[0]).title)}</a></td><td>${tr(STATUS[a.status])}${a.pinned ? ' 📌' : ''}</td><td><a href="#/edit/${a.id}"><button>${tr('编辑')}</button></a></td></tr>`).join('') || `<tr><td>${tr('暂无')}</td></tr>`}</table></div></div>
+  <div class="panel wide" data-pane="news"><h2>${tr('新闻管理')}</h2><div id="dupAdmin"></div><div class="scroll"><table>${arts.map((a) => `<tr><td>${date(a.created_at)}</td><td>${tr(ORIGIN[a.origin] || '')}</td><td><a href="#/a/${a.id}">${esc((a.i18n[S.lang] || a.i18n.ja || Object.values(a.i18n)[0]).title)}</a></td><td>${tr(STATUS[a.status])}${a.pinned ? ' 📌' : ''}</td><td><a href="#/edit/${a.id}"><button>${tr('编辑')}</button></a></td></tr>`).join('') || `<tr><td>${tr('暂无')}</td></tr>`}</table></div></div>
   <div class="panel wide" data-pane="settings"><h2>${tr('设置')}</h2><form id="settings">
     ${check('xEnabled', tr('抓取我的 X 转发'))}${check('rssEnabled', tr('AI 自动抓新闻'))}${check('autoPublish', tr('自动上架（取消则先存草稿）'))}
     <label>${tr('新闻源（每行：栏目代码 | 名称 | RSS网址；代码')} ${cats.map((x) => `${x.id}=${esc(t(x.id))}`).join('　')}${tr('）')}</label><textarea name="sources" rows="9" wrap="off">${esc(sourceText)}</textarea>
@@ -74,6 +74,7 @@ async function viewAdmin(tab = location.hash.split('/')[2] || 'overview') {
   mountBanner(bn);
   mountNotice();
   mountEditorial();
+  mountCleanup();
   mountWeekly();
   mountAbout(about);
   $('#run').addEventListener('click', guard(async (e) => {

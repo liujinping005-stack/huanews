@@ -32,6 +32,26 @@ export async function clearChat(env) {
   return { ok: true };
 }
 
+// 清理旧的重复新闻。只针对 AI 抓取的；置顶和永久保存的不动
+export async function duplicateCandidates(env) {
+  const { results } = await env.DB.prepare(
+    `SELECT id, created_at, views, json_extract(i18n,'$.ja.title') title,
+       (SELECT COUNT(*) FROM remarks r WHERE r.article_id=a.id) comments, (keep=1 OR pinned=1) locked
+     FROM articles a WHERE origin='ai' ORDER BY created_at DESC LIMIT 5000`).all();
+  return results;
+}
+
+export async function deleteDuplicates(env, body) {
+  const ids = (Array.isArray(body.ids) ? body.ids : []).map(Number).filter((n) => n > 0);
+  if (!ids.length || ids.length > 90) fail(400, 'bad_input');
+  const safe = `SELECT id FROM articles WHERE origin='ai' AND keep=0 AND pinned=0 AND id IN (${ids.map(() => '?').join(',')})`;
+  const res = await env.DB.batch([
+    ...['remarks', 'likes', 'photos', 'layouts'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE article_id IN (${safe})`).bind(...ids)),
+    env.DB.prepare(`DELETE FROM articles WHERE id IN (${safe})`).bind(...ids),
+  ]);
+  return { deleted: res.at(-1).meta.changes };
+}
+
 // 记下最近被拦掉的新闻，管理员可以检查有没有误拦
 export async function logFiltered(env, rows) {
   if (!rows.length) return;
