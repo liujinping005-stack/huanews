@@ -1,5 +1,6 @@
 import { now, clean, safeUrl, getSetting, setSetting } from './util.js';
-import { writeArticle } from './ai.js';
+import { writeArticle, judgeDuplicates } from './ai.js';
+import { getPolicy, logFiltered } from './editorial.js';
 import { publishDue, weeklyStep } from './weekly.js';
 import { getCategories, activeCategories, keywordSource } from './categories.js';
 
@@ -194,22 +195,27 @@ export async function processQueue(env, max, opts) {
     `UPDATE queue SET state=?1 WHERE key IN (SELECT key FROM queue WHERE state='new' AND tries<3 ORDER BY (origin='x') DESC, created_at, key LIMIT ?2) RETURNING *`)
     .bind(`w${now()}`, room).all();
   const categories = (await getCategories(env)).filter((c) => !c.manual); // AI 不往“只有我投稿”的栏目里放
+  const policy = results.length ? await getPolicy(env) : '';
   const written = await Promise.all(results.map(async (item) => {
-    try { return { item, art: await writeArticle(env, item, categories) }; } catch (e) { return { item, error: e.message }; }
+    // 自己转发的 X 帖子不按方针拦截
+    try { return { item, art: await writeArticle(env, item, categories, item.origin === 'ai' ? policy : '') }; } catch (e) { return { item, error: e.message }; }
   }));
   let made = 0;
   const errors = [];
-  for (const { item, art, error } of written) {
+  const filtered = [];
+  const drop = async (item, state, title, reason) => {
+    filtered.push({ title, reason });
+    await env.DB.prepare("UPDATE queue SET state=?, body='' WHERE key=?").bind(state, item.key).run();
+  };
+  const ready = written.filter((w) => w.art && !w.art.skip);
+  const dups = ready.length ? await findDuplicates(env, ready.map((w) => w.art.i18n.ja.title)) : new Set();
+  for (const w of written) {
+    const { item, art, error } = w;
     try {
       if (error) throw new Error(error);
+      if (art.skip) { await drop(item, 'skip', item.title || item.body.slice(0, 60), art.reason || 'policy'); continue; }
+      if (dups.has(ready.indexOf(w))) { await drop(item, 'dup', art.i18n.ja.title, 'dup'); continue; }
       if (item.origin === 'ai') art.category = item.category; // 保证每个栏目的篇数
-      // 不同媒体报道同一件事：再用日文标题比一次
-      const fp = fingerprint(art.i18n.ja.title);
-      const { results: recent } = await env.DB.prepare("SELECT json_extract(i18n,'$.ja.title') t FROM articles WHERE created_at>? ORDER BY created_at DESC LIMIT 300").bind(now() - 2 * 864e5).all();
-      if (recent.some((r) => similar(fingerprint(r.t), fp, 0.55))) {
-        await env.DB.prepare("UPDATE queue SET state='dup', body='' WHERE key=?").bind(item.key).run();
-        continue;
-      }
       await insertArticle(env, { ...art, origin: item.origin, source_name: item.source_name, url: item.url, status: opts.autoPublish ? 'published' : 'draft' });
       await env.DB.prepare("UPDATE queue SET state='done', body='' WHERE key=?").bind(item.key).run();
       made++;
@@ -219,7 +225,40 @@ export async function processQueue(env, max, opts) {
       await env.DB.prepare("UPDATE queue SET state='new', tries=tries+? WHERE key=?").bind(QUOTA.test(e.message) ? 0 : 1, item.key).run();
     }
   }
+  await logFiltered(env, filtered);
   return { made, errors };
+}
+
+// 上架前查重：和最近 3 天的新闻（以及同一批里的前几条）比标题。
+// 几乎一样的直接算重复；有些像的交给 AI 判断是不是同一件事。返回重复项的下标
+export async function findDuplicates(env, titles) {
+  const { results } = await env.DB.prepare("SELECT json_extract(i18n,'$.ja.title') t FROM articles WHERE created_at>? AND created_at<=? AND origin<>'weekly' ORDER BY created_at DESC LIMIT 600")
+    .bind(now() - 3 * 864e5, now()).all();
+  const seen = results.filter((r) => r.t).map((r) => ({ t: r.t, fp: fingerprint(r.t) }));
+  const dups = new Set();
+  const checks = [];
+  titles.forEach((title, n) => {
+    const fp = fingerprint(title);
+    const near = [];
+    for (const old of seen) {
+      let hit = 0;
+      for (const x of fp) if (old.fp.has(x)) hit++;
+      const score = hit / (fp.size + old.fp.size - hit || 1);
+      if (score > 0.1) near.push({ t: old.t, fp: old.fp, score });
+    }
+    near.sort((a, b) => b.score - a.score);
+    if (near.some((o) => similar(o.fp, fp, 0.55))) dups.add(n);
+    else {
+      if (near.length) checks.push({ n, title, old: near.slice(0, 8).map((o) => o.t) });
+      seen.push({ t: title, fp });
+    }
+  });
+  if (checks.length) {
+    // AI 判断失败时照常上架，不耽误新闻
+    try { for (const n of await judgeDuplicates(env, checks)) if (checks.some((c) => c.n === n)) dups.add(n); }
+    catch (e) { console.log(`dup check: ${e.message}`); }
+  }
+  return dups;
 }
 
 // 只清理临时数据。新闻不会自动删除；queue 保留下来用于去重

@@ -2,6 +2,7 @@
 // 免费版每次定时任务能做的事有限，所以一次只做一步（选稿一步，之后每步扩写一条）
 import { fail, now, clean, getSetting, setSetting } from './util.js';
 import { pickWeekly, expandArticle, translateOne, LANGS } from './ai.js';
+import { getPolicy } from './editorial.js';
 import { insertArticle, fetchFeedText, fingerprint, similar } from './ingest.js';
 
 export const WEEKLY_COUNT = 10;
@@ -41,7 +42,7 @@ async function candidates(env, job) {
 async function select(env, job) {
   const list = await candidates(env, job);
   if (!list.length) { job.done = true; job.error = '这段时间没有 AI 抓取的新闻'; return; }
-  const chosen = await pickWeekly(env, list, WEEKLY_COUNT + 4);
+  const chosen = await pickWeekly(env, list, WEEKLY_COUNT + 4, await getPolicy(env));
   const byId = new Map(list.map((r) => [r.id, r]));
   const picks = [];
   const prints = [];
@@ -70,7 +71,7 @@ async function expand(env, job) {
   }
   const page = await fetchFeedText(a.source_url);
   if (page) material += `\n\n【出典ページの本文】\n${page}`;
-  const ja = await expandArticle(env, material);
+  const ja = await expandArticle(env, material, await getPolicy(env));
   const i18n = { ja };
   await Promise.all(LANGS.filter((l) => l !== 'ja').map(async (l) => { i18n[l] = await translateOne(env, 'ja', l, ja.title, ja.body); }));
   const row = await insertArticle(env, { category: 'weekly', origin: 'weekly', i18n, source_name: a.source_name, url: a.source_url, status: 'draft', created_at: job.publishAt - job.i * 1000 });

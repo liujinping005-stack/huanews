@@ -1,6 +1,21 @@
 // 管理界面的日语、英语对照：'中文原文': [日本語, English]
 // 代码里写 tr('中文原文')，没有对照的语言（简体、繁体）直接显示中文
 const AT = {
+  "🤖 AI 编辑部": ["🤖 AI 編集部", "🤖 AI desk"],
+  "AI 编辑部": ["AI 編集部", "AI desk"],
+  "在这里告诉 AI 你最近关注什么、不想看什么、你的立场。它会整理成下面的「编辑方针」，之后抓新闻和做周刊都照着选。AI 只调整选题和侧重，不会改动事实。": ["最近の関心、載せたくない話題、あなたの立場を AI に伝えてください。下の「編集方針」にまとめ、以後のニュース取得と週刊はそれに従います。調整するのは話題と力点だけで、事実は変えません。", "Tell the AI what you follow, what you don’t want, and your stance. It turns this into the editorial policy below, used for fetched news and the weekly. It changes selection and emphasis only, never facts."],
+  "例如：最近主要关注半导体和 AI；不要娱乐八卦。": ["例：最近は半導体と AI に注目。芸能ゴシップは不要。", "e.g. Focus on chips and AI; no celebrity gossip."],
+  "输入你想对 AI 说的话": ["AI へのメッセージ", "Message the AI"],
+  "发送": ["送信", "Send"],
+  "清空对话": ["会話を消去", "Clear chat"],
+  "编辑方针（AI 实际照着做的内容，可以直接修改）": ["編集方針（AI が実際に従う内容。直接編集できます）", "Editorial policy (what the AI follows; you can edit it)"],
+  "保存方针": ["方針を保存", "Save policy"],
+  "最近被拦下的新闻": ["最近除外されたニュース", "Recently filtered news"],
+  "重复": ["重複", "Duplicate"],
+  "还没有": ["まだありません", "None yet"],
+  "AI 思考中…": ["AI が考えています…", "Thinking…"],
+  "编辑方针已更新": ["編集方針を更新しました", "Policy updated"],
+  "清空对话记录？编辑方针会保留。": ["会話の記録を消しますか？編集方針は残ります。", "Clear the chat? The policy is kept."],
   "📅 周刊": ["📅 週刊", "📅 Weekly"],
   "周刊": ["週刊", "Weekly"],
   "定时发布": ["予約公開", "Scheduled"],

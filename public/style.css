@@ -323,3 +323,10 @@ footer{background:var(--navy);color:#cdd6ea;font-size:12px;padding:24px 0}
 .weekly-home li{break-inside:avoid;padding:5px 0;line-height:1.5}
 .weekly-home small{font-weight:400;font-size:12px;color:#777;margin-left:6px}
 @media (max-width:700px){.weekly-home ol{columns:1}}
+
+/* AI 编辑部 */
+.aichat{max-height:380px;overflow:auto;display:flex;flex-direction:column;gap:8px;margin:12px 0}
+.aichat-msg{align-self:flex-start;max-width:85%;background:#f0f1f5;border-radius:14px;padding:10px 14px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}
+.aichat-msg.me{align-self:flex-end;background:#10264f;color:#fff}
+#aiform textarea,#policy{width:100%}
+.aifiltered{padding-left:1.2em;line-height:1.7}

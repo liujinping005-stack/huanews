@@ -5,6 +5,7 @@ import { DEFAULT_SOURCES, getOptions, runStep, MAX_PER_CATEGORY, insertArticle, 
 import { DEFAULT_SYMBOLS } from './market.js';
 import { getBanner, saveBanner } from './banner.js';
 import { getNotice, saveNotice } from './notice.js';
+import { editorialState, editorialChat, savePolicy, clearChat } from './editorial.js';
 import { weeklyStatus, saveWeekly, runWeeklyNow } from './weekly.js';
 import { getAbout, saveAbout } from './about.js';
 import { cleanFigures, getFigures, INLINE_POS } from './layout.js';
@@ -116,6 +117,10 @@ export async function adminRoutes(req, env, path, body, url) {
   if (path === '/api/admin/weekly' && m === 'GET') return json(await weeklyStatus(env));
   if (path === '/api/admin/weekly' && m === 'PUT') return json(await saveWeekly(env, body));
   if (path === '/api/admin/weekly/run' && m === 'POST') return json(await runWeeklyNow(env));
+  if (path === '/api/admin/editorial' && m === 'GET') return json(await editorialState(env));
+  if (path === '/api/admin/editorial' && m === 'PUT') return json(await savePolicy(env, body));
+  if (path === '/api/admin/editorial' && m === 'DELETE') return json(await clearChat(env));
+  if (path === '/api/admin/editorial/chat' && m === 'POST') return json(await editorialChat(env, body));
   if (path === '/api/admin/notice' && m === 'GET') return json(await getNotice(env));
   if (path === '/api/admin/notice' && m === 'PUT') return json(await saveNotice(env, body));
   if (path === '/api/admin/banner' && m === 'GET') return json(await getBanner(env));

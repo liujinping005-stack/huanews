@@ -4,7 +4,7 @@ const catOptions = (sel) => [...allIds(), ...(sel === 'weekly' ? ['weekly'] : []
 const STATUS = { published: '已发布', scheduled: '定时发布', draft: '草稿', hidden: '隐藏' };
 const ORIGIN = { ai: 'AI抓取', x: 'X', admin: '手动', user: '投稿' };
 
-const ADMIN_TABS = [['overview', '📊 概览'], ['subs', '📮 投稿审核'], ['cats', '🗂 栏目管理'], ['banner', '🖼 顶部轮播'], ['notice', '📢 公告'], ['weekly', '📅 周刊'], ['about', '👤 創立者について'], ['news', '📰 新闻管理'], ['comments', '💬 评论管理'], ['import', '🔗 贴链接'], ['settings', '⚙️ 设置']];
+const ADMIN_TABS = [['overview', '📊 概览'], ['subs', '📮 投稿审核'], ['cats', '🗂 栏目管理'], ['banner', '🖼 顶部轮播'], ['ai', '🤖 AI 编辑部'], ['notice', '📢 公告'], ['weekly', '📅 周刊'], ['about', '👤 創立者について'], ['news', '📰 新闻管理'], ['comments', '💬 评论管理'], ['import', '🔗 贴链接'], ['settings', '⚙️ 设置']];
 
 function viewLogin() {
   main().innerHTML = `<div class="panel"><h2>${tr('管理员登录')}</h2><form id="login">${field('password', tr('管理员密码'), 'password', 'required autocomplete="current-password"')}<button class="primary full">${tr('进入管理界面')}</button></form></div>`;
@@ -36,6 +36,7 @@ async function viewAdmin(tab = location.hash.split('/')[2] || 'overview') {
   <div class="panel wide" data-pane="subs"><h2>${tr('投稿审核')}</h2><div id="subs"></div></div>
   <div class="panel wide" data-pane="cats"><h2>${tr('栏目管理')}</h2><div id="cats"></div></div>
   <div class="panel wide" data-pane="weekly"><h2>${tr('周刊')}</h2><div id="weeklyAdmin"></div></div>
+  <div class="panel wide" data-pane="ai"><h2>${tr('AI 编辑部')}</h2><div id="editorialAdmin"></div></div>
   <div class="panel wide" data-pane="notice"><h2>${tr('公告')}</h2><div id="noticeEditor"></div></div>
   <div class="panel wide" data-pane="banner"><h2>${tr('顶部轮播')}</h2><div id="banner"></div></div>
   <div class="panel wide" data-pane="about"><h2>${tr('創立者について')}</h2><div id="aboutEditor"></div></div>
@@ -72,6 +73,7 @@ async function viewAdmin(tab = location.hash.split('/')[2] || 'overview') {
   mountSubs(subs);
   mountBanner(bn);
   mountNotice();
+  mountEditorial();
   mountWeekly();
   mountAbout(about);
   $('#run').addEventListener('click', guard(async (e) => {
