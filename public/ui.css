@@ -65,9 +65,9 @@ nav a{flex:none;height:var(--nav-h);line-height:var(--nav-h);padding:0;margin:0;
 nav a:hover{color:#000}
 nav a.on{color:var(--red);font-weight:700}
 .ui-ink{position:absolute;bottom:0;left:0;height:2px;width:0;background:var(--red);transition:transform .55s var(--ease),width .55s var(--ease),opacity .2s}
-.ui-mini{position:absolute;z-index:2;top:8px;left:max(20px,calc((100% - 1220px)/2 + 20px));width:118px;height:32px;background:url(/logo.png) left center/auto 32px no-repeat;opacity:0;transform:translateY(8px);pointer-events:none;transition:opacity .35s,transform .5s var(--ease)}
+.ui-mini{position:absolute;z-index:2;top:8px;left:max(20px,calc((100% - 1220px)/2 + 20px));width:150px;height:32px;background:url(/logo.png) left center/auto 32px no-repeat;opacity:0;transform:translateY(8px);pointer-events:none;transition:opacity .35s,transform .5s var(--ease)}
 .ui-stuck .ui-mini{opacity:1;transform:none;pointer-events:auto}
-.ui-stuck nav .wrap{padding-left:160px}
+.ui-stuck nav .wrap{padding-left:182px}
 
 /* 顶部细线：翻页时表示载入中，读文章时表示阅读进度 */
 .ui-bar{position:fixed;left:0;top:0;width:100%;height:2px;background:var(--red);transform-origin:0 50%;transform:scaleX(0);z-index:40;pointer-events:none}
@@ -276,7 +276,7 @@ footer .wrap{max-width:1220px}
   .clocks b,.clocks .night b{font-size:13px}
   /* 手机上页头收成一行：标志、搜索、收藏 */
   .masthead{padding-top:12px;padding-bottom:10px;gap:8px}
-  .brand img{height:40px}
+  .brand img{height:36px}
   .search{order:0;flex:1;width:auto;min-width:120px;margin-left:4px}
   .search input{font-size:16px;height:38px;padding-left:14px}
   #search button{top:2px}
@@ -285,7 +285,7 @@ footer .wrap{max-width:1220px}
   #account a[href="#/saved"] button{width:38px;padding:0;justify-content:center;font-size:0}
   #account a[href="#/saved"] .ui-ico{width:18px;height:18px;margin:0}
   nav .wrap{gap:24px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}
-  .ui-mini{left:12px;width:32px}
+  .ui-mini{left:12px;width:34px}
   .ui-stuck nav .wrap{padding-left:56px}
   .ui-stuck .ui-mini{background-color:rgba(255,255,255,.01)}
   .hero-slider{width:calc(100% - 16px);margin-top:10px;border-radius:16px}
