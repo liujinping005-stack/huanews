@@ -132,7 +132,17 @@ main.wrap{max-width:1220px;min-height:80vh;padding-top:56px;padding-bottom:88px}
 /* 头条 */
 .lead{display:block;border:0;padding:0;margin:0 0 80px}
 .lead>a{display:block}
-.lead .hero{aspect-ratio:2/1;border-radius:22px;margin:0 0 30px}
+.lead .hero{aspect-ratio:3/2;border-radius:22px;margin:0 0 30px}
+/* 电脑上照片在左、标题在右，3:2 的封面才不会高到占满整屏 */
+@media(min-width:900px){
+  .lead>a:has(>.hero){display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);grid-template-rows:1fr auto auto auto auto 1fr;column-gap:40px;align-items:start}
+  .lead>a>.hero{grid-column:1;grid-row:1/-1;margin:0}
+  .lead>a:has(>.hero)>:not(.hero){grid-column:2}
+  .lead>a:has(>.hero)>.kicker{grid-row:2}
+  .lead>a:has(>.hero)>h2{grid-row:3;font-size:clamp(28px,2.9vw,36px);line-height:1.32}
+  .lead>a:has(>.hero)>p{grid-row:4;-webkit-line-clamp:4;font-size:16px}
+  .lead>a:has(>.hero)>.meta{grid-row:5}
+}
 .lead>a>.kicker{display:block;margin-bottom:8px}
 .lead h2{font-family:var(--sans);font-size:clamp(30px,4.4vw,52px);line-height:1.22;letter-spacing:-.012em;font-weight:700;margin:0 0 18px;max-width:20em;transition:color .25s}
 .lead>a>p{font-size:18px;line-height:1.8;color:#515154;margin:0 0 14px;max-width:40em;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
@@ -293,7 +303,7 @@ footer .wrap{max-width:1220px}
   .q h4{font-size:11px}
   .q .p{font-size:15px}
   .lead{margin-bottom:56px}
-  .lead .hero{aspect-ratio:4/3;border-radius:16px;margin-bottom:20px}
+  .lead .hero{border-radius:16px;margin-bottom:20px}
   .lead h2{font-size:28px}
   .lead>a>p{font-size:15.5px}
   .lead .side{grid-template-columns:1fr;gap:20px;margin-top:32px}
