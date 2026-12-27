@@ -57,7 +57,7 @@ function chrome() {
   const route = location.hash || '#/';
   const link = (h, label) => `<a href="${h}" class="${route === h ? 'on' : ''}">${label}</a>`;
   const ownHeat = allCats.some((c) => !c.hidden && isHeatCat(c));
-  $('#nav').innerHTML = link('#/', t('home')) + shownCats().map((c) => link(`#/c/${c}`, esc(t(c)))).join('') + link('#/c/other', esc(t('other'))) + (ownHeat ? '' : link('#/heatmap', ht().nav));
+  $('#nav').innerHTML = link('#/', t('home')) + shownCats().map((c) => link(`#/c/${c}`, esc(t(c)))).join('') + link('#/c/other', esc(t('other'))) + link('#/weekly', t('weekly')) + (ownHeat ? '' : link('#/heatmap', ht().nav));
   $('#account').innerHTML = `<a href="#/saved"><button>🔖 ${t('bookmarks')}</button></a>${S.admin ? `<a href="#/admin"><button class="primary">${t('admin')}</button></a>` : ''}`;
   $('#search input').placeholder = t('search');
   $('#search button').textContent = t('search');
@@ -177,12 +177,33 @@ const empty = () => `<div class="empty">${t('empty')}</div>`;
 async function viewHome() {
   const lang = S.lang;
   const cats = shownCats().filter((id) => !isHeatCat(allCats.find((c) => c.id === id)));
-  const [latest, ...byCat] = await Promise.all([api(`/articles?lang=${lang}`), ...cats.map((c) => api(`/articles?lang=${lang}&cat=${c}`))]);
+  const [latest, weekly, ...byCat] = await Promise.all([api(`/articles?lang=${lang}`), api(`/articles?lang=${lang}&cat=weekly`), ...cats.map((c) => api(`/articles?lang=${lang}&cat=${c}`))]);
   if (!latest.length) return (main().innerHTML = empty());
   const [first, ...rest] = latest;
   main().innerHTML = `<div class="lead"><a href="#/a/${first.id}">${img(first.photo, 'hero')}<span class="kicker">${esc(t(first.category))}</span><h2>${esc(first.title)}</h2><p>${esc(first.excerpt)}</p>${meta(first)}</a>
     <div class="side">${rest.slice(0, 3).map((a) => `<article><a href="#/a/${a.id}"><span class="kicker">${esc(t(a.category))}</span><h3>${esc(a.title)}</h3>${meta(a)}</a></article>`).join('')}</div></div>
+    ${weekly.length ? `<section class="sec weekly-home"><h2><a href="#/weekly">${t('weekly')} <small>${day(weekly[0].created_at)}</small></a><a href="#/weekly">${t('more')} ›</a></h2><ol>${issues(weekly)[0].map((a) => `<li><a href="#/a/${a.id}">${esc(a.title)}</a></li>`).join('')}</ol></section>` : ''}
     <div class="cols">${cats.map((c, i) => `<section class="sec"><h2><a href="#/c/${c}">${esc(t(c))}</a><a href="#/c/${c}">${t('more')} ›</a></h2>${byCat[i].slice(0, 5).map((a, j) => item(a, j === 0)).join('') || empty()}</section>`).join('')}</div>`;
+}
+
+// 周刊：按发表日期分期
+const day = (ms) => new Intl.DateTimeFormat(S.lang, { year: 'numeric', month: 'short', day: 'numeric' }).format(ms);
+const issues = (list) => Object.values(list.reduce((o, a) => { (o[day(a.created_at)] ||= []).push(a); return o; }, {}));
+
+async function viewWeekly() {
+  const load = (offset) => api(`/articles?lang=${S.lang}&cat=weekly&offset=${offset}`);
+  let list = await load(0);
+  let more = list.length === 30;
+  const draw = () => {
+    main().innerHTML = `<div class="article weekly"><h1>${t('weekly')}</h1><p class="note">${t('weekly_note')}</p>${issues(list).map((g) => `<section class="sec"><h2>${day(g[0].created_at)}</h2>${g.map((a, i) => `<a class="item" href="#/a/${a.id}">${img(a.photo, 'thumb')}<span class="kicker">No.${i + 1}</span><h3>${esc(a.title)}</h3><p>${esc(a.excerpt)}${a.excerpt.length >= 160 ? '…' : ''}</p></a>`).join('')}</section>`).join('') || empty()}${more ? `<button id="more" class="full">${t('more')}</button>` : ''}</div>`;
+    $('#more')?.addEventListener('click', guard(async () => {
+      const next = await load(list.length);
+      more = next.length === 30;
+      list = list.concat(next);
+      draw();
+    }));
+  };
+  draw();
 }
 
 async function viewList(query, title) {
@@ -255,6 +276,7 @@ async function render() {
     else if (page === 's') { const q = decodeURIComponent(arg); await viewList(`q=${encodeURIComponent(q)}`, `${t('search')}: ${q}`); }
     else if (page === 'a') await viewArticle(Number(arg));
     else if (page === 'saved') await viewSaved();
+    else if (page === 'weekly') await viewWeekly();
     else if (page === 'about') await viewAbout();
     else if (page === 'submit') viewSubmit();
     else if (page === 'admin') await viewAdmin();

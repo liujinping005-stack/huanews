@@ -71,6 +71,7 @@ async function api(req, env, ctx, url) {
     const where = ["a.status='published'"];
     const args = [];
     if (/^[a-z0-9]{2,12}$/.test(cat || '')) { where.push('a.category=?'); args.push(cat); }
+    else if (!q && !url.searchParams.has('ids')) where.push("a.category<>'weekly'"); // 周刊在自己的页面
     if (q) { where.push("a.i18n LIKE ? ESCAPE '\\'"); args.push(`%${q.replace(/[%_\\]/g, '\\$&')}%`); }
     const ids = (url.searchParams.get('ids') || '').split(',').map(Number).filter((n) => n > 0).slice(0, 90);
     if (url.searchParams.has('ids')) { where.push(`a.id IN (${ids.map(() => '?').join(',') || 'NULL'})`); args.push(...ids); }

@@ -317,3 +317,9 @@ footer{background:var(--navy);color:#cdd6ea;font-size:12px;padding:24px 0}
 .notice-box h2+p{margin-top:8px}
 .notice-box>p:first-of-type:nth-child(2){margin-top:20px}
 .notice-x{position:absolute;top:8px;right:8px;width:36px;height:36px;padding:0;border:0;background:none;font-size:20px;color:#666;cursor:pointer}
+
+/* 周刊 */
+.weekly-home ol{margin:0;padding-left:1.6em;columns:2;column-gap:40px}
+.weekly-home li{break-inside:avoid;padding:5px 0;line-height:1.5}
+.weekly-home small{font-weight:400;font-size:12px;color:#777;margin-left:6px}
+@media (max-width:700px){.weekly-home ol{columns:1}}

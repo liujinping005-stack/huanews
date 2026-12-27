@@ -67,6 +67,9 @@ async function uploadPhoto(file) {
   return { photo: (await api('/admin/photos', 'POST', { data })).id, r };
 }
 
+// datetime-local 需要当地时间的文字
+const localInput = (ms) => new Date(ms - new Date(ms).getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
+
 async function loadDraft(id) {
   const a = id ? await api(`/admin/articles/${id}`) : { category: allIds()[0], status: 'published', i18n: {}, photos: [], images: [] };
   const has = (k) => a.i18n[k]?.title;
@@ -77,7 +80,7 @@ async function loadDraft(id) {
     bodies: Object.fromEntries(LANGS.map(([k]) => [k, (a.i18n[k]?.body || '').replace(/\r\n?/g, '\n')])),
     images: a.images || [],
     photos: [...a.photos],
-    meta: { category: a.category, source_name: a.source_name || '', source_url: a.source_url || '', status: a.status, pinned: !!a.pinned, keep: !!a.keep },
+    meta: { category: a.category, source_name: a.source_name || '', source_url: a.source_url || '', status: a.status, publish_at: a.status === 'scheduled' ? a.created_at : 0, pinned: !!a.pinned, keep: !!a.keep },
   };
 }
 
@@ -108,6 +111,7 @@ async function viewEditor(id) {
     <button type="button" id="tr"></button>
     ${field('source_name', tr('来源名称（可空）'), 'text', `value="${esc(m.source_name)}"`)}${field('source_url', tr('来源链接（可空）'), 'url', `value="${esc(m.source_url)}"`)}
     <label>${tr('状态')}</label><select name="status">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${m.status === k ? 'selected' : ''}>${tr(v)}</option>`).join('')}</select>
+    <div id="when" ${m.status === 'scheduled' ? '' : 'hidden'}><label>${tr('发布时间（你电脑或手机的当地时间）')}</label><input type="datetime-local" name="publish_local" value="${m.publish_at ? localInput(m.publish_at) : ''}"></div>
     <p><label class="inline"><input type="checkbox" name="pinned" ${m.pinned ? 'checked' : ''}>${tr('置顶')}</label><label class="inline"><input type="checkbox" name="keep" ${m.keep ? 'checked' : ''}>${tr('永久保存（批量删除时保留）')}</label></p>
     <div class="actions"><button class="primary" id="esave">${tr('保存')}</button>${id ? `<button type="button" id="del" class="danger">${tr('删除这条新闻')}</button>` : ''}</div></form></div>`;
 
@@ -373,6 +377,8 @@ async function viewEditor(id) {
   f.addEventListener('change', (e) => {
     if (!e.target.name) return;
     m[e.target.name] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+    if (e.target.name === 'status') $('#when').hidden = m.status !== 'scheduled';
+    if (e.target.name === 'publish_local') m.publish_at = new Date(e.target.value).getTime() || 0;
     st.dirty = true;
   });
   $('#etitle').addEventListener('input', (e) => { st.titles[st.lang] = e.target.value; st.dirty = true; });
@@ -395,6 +401,10 @@ async function viewEditor(id) {
     sync();
     if (!Object.values(st.titles).some((x) => x.trim())) return toast(tr('请至少填一种语言的标题'));
     const d = Object.fromEntries(new FormData(f));
+    if (d.status === 'scheduled') {
+      d.publish_at = new Date(d.publish_local).getTime();
+      if (!(d.publish_at > Date.now())) return toast(window.I18N[S.lang].err_bad_time);
+    }
     guard(async () => {
       const i18n = Object.fromEntries(LANGS.map(([k]) => [k, { title: st.titles[k], body: st.bodies[k] }]));
       $('#esave').disabled = true;

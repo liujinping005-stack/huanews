@@ -1,6 +1,22 @@
 // 管理界面的日语、英语对照：'中文原文': [日本語, English]
 // 代码里写 tr('中文原文')，没有对照的语言（简体、繁体）直接显示中文
 const AT = {
+  "📅 周刊": ["📅 週刊", "📅 Weekly"],
+  "周刊": ["週刊", "Weekly"],
+  "定时发布": ["予約公開", "Scheduled"],
+  "发布时间（你电脑或手机的当地时间）": ["公開日時（お使いの端末の現地時間）", "Publish at (your device’s local time)"],
+  "还没有生成过": ["まだ作成していません", "Nothing generated yet"],
+  "正在制作：{i}/{total}（每 2 分钟做一步，约需 25 分钟）": ["作成中：{i}/{total}（2分ごとに1ステップ、約25分）", "In progress: {i}/{total} (one step every 2 minutes, about 25 minutes)"],
+  "上次生成了 {n} 篇": ["前回は {n} 本作成しました", "Last run produced {n} articles"],
+  "每周二从上一周（周一到周日）AI 抓取的新闻里选 10 条，以政治、经济、AI 科技为主，扩写后发表。发表前 3 小时开始制作。": ["毎週火曜日、前の週（月〜日）に AI が取得したニュースから、政治・経済・AI を中心に10本を選び、詳しく書き直して公開します。公開の3時間前から作成します。", "Every Tuesday, ten stories are chosen from last week’s (Mon–Sun) AI-fetched news, mainly politics, economy and AI, expanded and published. Preparation starts 3 hours before."],
+  "每周自动制作": ["毎週自動で作成", "Make it every week"],
+  "到时间自动发表（取消则存为草稿，你看过再发）": ["時間になったら自動公開（オフなら下書き保存）", "Publish automatically (off = keep as drafts for review)"],
+  "周二几点发表（东京时间）": ["火曜日の公開時刻（東京時間）", "Tuesday publish time (Tokyo)"],
+  "立即生成一期": ["今すぐ1号作成", "Generate an issue now"],
+  "下次发表 {d}": ["次回の公開 {d}", "Next issue {d}"],
+  "生成的文章在“新闻管理”里，可以修改、加图或删除。AI 扩写可能出错，重要内容请核对来源。": ["作成した記事は「記事管理」で編集・写真追加・削除できます。AI の加筆には誤りがあり得るので、重要な内容は出典を確認してください。", "Edit, illustrate or delete the articles under “Articles”. AI expansion can be wrong; check important points against the source."],
+  "用最近 7 天的新闻马上做一期？做好后按上面的设置发表。": ["直近7日間のニュースで今すぐ1号作りますか？完成後は上の設定に従って公開します。", "Make an issue now from the last 7 days? It is published according to the settings above."],
+  "已开始制作": ["作成を開始しました", "Started"],
   "📢 公告": ["📢 お知らせ", "📢 Announcement"],
   "公告": ["お知らせ", "Announcement"],
   "打开网站时会弹出这个公告框，访客点右上角的 ✕ 关闭。只写一种语言，保存时自动翻译成其他三种。": ["サイトを開くとこのお知らせが表示されます。右上の ✕ で閉じます。1つの言語で書けば、保存時に他の3言語へ自動翻訳します。", "This box pops up when the site is opened; visitors close it with ✕ at the top right. Write in one language; the other three are translated on save."],
