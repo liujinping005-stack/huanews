@@ -121,7 +121,7 @@ footer{background:var(--navy);color:#cdd6ea;font-size:12px;padding:24px 0}
 @media(max-width:1000px){.quotes{grid-template-columns:repeat(3,1fr)}}
 @media(max-width:760px){
   .wrap{padding:0 14px}
-  .masthead{flex-wrap:wrap;gap:8px}
+  .masthead{flex-wrap:wrap;gap:8px;padding-top:18px}
   .brand img{height:48px}
   .account{margin-left:auto}
   .search{order:3;width:100%}
