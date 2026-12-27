@@ -108,6 +108,7 @@ td,th{border-bottom:1px solid var(--line);padding:7px 6px;text-align:left}
 @media(max-width:760px){.admin{grid-template-columns:minmax(0,1fr)}.admin aside{flex-direction:row;flex-wrap:wrap}}
 .hero,.photo{display:block;width:100%;height:auto;border-radius:4px;margin:6px 0 10px}
 .hero{aspect-ratio:16/9;object-fit:cover}
+.lead .hero{aspect-ratio:3/2}
 .thumb{float:right;width:112px;height:76px;object-fit:cover;border-radius:4px;margin:4px 0 4px 12px}
 .item{overflow:hidden}
 .thumbs{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}
