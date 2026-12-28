@@ -13,12 +13,13 @@ import { getAbout } from './about.js';
 import { LANGS } from './ai.js';
 import { getCategories } from './categories.js';
 import { getFigures, INLINE_POS } from './layout.js';
+import { stripRefs, refIds } from './refs.js';
 import { submit, submitPhoto } from './submit.js';
 
 const pick = (i18n, lang) => i18n[lang] || i18n.ja || Object.values(i18n)[0];
 const card = (r, lang) => {
   const t = pick(JSON.parse(r.i18n), lang);
-  return { id: r.id, category: r.category, origin: r.origin, title: t.title, excerpt: t.body.slice(0, 160), source_name: r.source_name, created_at: r.created_at, comments: r.comments || 0, pinned: r.pinned, photo: r.photo };
+  return { id: r.id, category: r.category, origin: r.origin, title: t.title, excerpt: stripRefs(t.body).slice(0, 160), source_name: r.source_name, created_at: r.created_at, comments: r.comments || 0, pinned: r.pinned, photo: r.photo };
 };
 const SELECT = `SELECT a.*, (SELECT COUNT(*) FROM remarks c WHERE c.article_id=a.id) comments,
   (SELECT id FROM photos p WHERE p.article_id=a.id ORDER BY pos LIMIT 1) photo FROM articles a`;
@@ -98,7 +99,10 @@ async function api(req, env, ctx, url) {
       env.DB.prepare('SELECT id,pos FROM photos WHERE article_id=? ORDER BY pos').bind(r.id),
     ]);
     const t = pick(JSON.parse(r.i18n), lang);
-    return json({ id: r.id, category: r.category, origin: r.origin, status: r.status, title: t.title, body: t.body, source_name: r.source_name, source_url: r.source_url, created_at: r.created_at, views: r.views + 1, ...likes.results[0], comments: comments.results, photos: photos.results.filter((p) => p.pos < INLINE_POS).map((p) => p.id), images: (await getFigures(env, r.id)).filter((f) => photos.results.some((p) => p.id === f.photo)) });
+    // 正文引用的新闻：只给已发表的，下架或删除的自动不显示
+    const cited = refIds(t.body);
+    const refs = cited.length ? (await env.DB.prepare(`${SELECT} WHERE a.status='published' AND a.id IN (${cited.map(() => '?').join(',')})`).bind(...cited).all()).results.map((x) => card(x, lang)) : [];
+    return json({ refs, id: r.id, category: r.category, origin: r.origin, status: r.status, title: t.title, body: t.body, source_name: r.source_name, source_url: r.source_url, created_at: r.created_at, views: r.views + 1, ...likes.results[0], comments: comments.results, photos: photos.results.filter((p) => p.pos < INLINE_POS).map((p) => p.id), images: (await getFigures(env, r.id)).filter((f) => photos.results.some((p) => p.id === f.photo)) });
   }
 
   m = /^\/api\/articles\/(\d+)\/(comments|like)$/.exec(path);

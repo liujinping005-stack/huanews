@@ -1,6 +1,13 @@
 // 管理界面的日语、英语对照：'中文原文': [日本語, English]
 // 代码里写 tr('中文原文')，没有对照的语言（简体、繁体）直接显示中文
 const AT = {
+  "引用已发表的新闻": ["掲載済みの記事を引用", "Cite a published article"],
+  "搜索已发表的新闻": ["掲載済みの記事を検索", "Search published articles"],
+  "没有找到": ["見つかりません", "Nothing found"],
+  "正文里的 [[#编号]] 一行，发布后显示为引用卡片。": ["本文の [[#番号]] の行は、公開後に引用カードになります。", "A [[#number]] line in the text shows as a citation card once published."],
+  "移除引用": ["引用を外す", "Remove citation"],
+  "（没有发表或已删除，读者看不到）": ["（未公開か削除済みのため、読者には表示されません）", "(not published or deleted; readers will not see it)"],
+  "这条已经引用过了": ["この記事は引用済みです", "Already cited"],
   "全部重新画": ["すべて描き直す", "Redraw all"],
   "把现有的 AI 插图换成新画的？你自己上传的照片不会动。": ["今の AI 挿絵を新しく描き直しますか？自分でアップロードした写真は変わりません。", "Replace the current AI illustrations with new ones? Your own photos stay."],
   "期号（改完自动保存）": ["号数（変更すると自動保存）", "Issue numbers (saved on change)"],

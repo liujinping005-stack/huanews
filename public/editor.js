@@ -27,10 +27,74 @@ function figureHtml(im, inside = '', cls = '') {
   const c = im.crop || FULL;
   return `<figure class="art-fig ${im.align} ${cls}" style="width:${Number(im.w)}%"><span class="art-crop" style="aspect-ratio:${(c.w * im.r) / c.h}"><img src="/api/photos/${esc(im.photo)}" alt="" draggable="false" style="width:${100 / c.w}%;left:${(-100 * c.x) / c.w}%;top:${(-100 * c.y) / c.h}%"></span>${inside}</figure>`;
 }
-function bodyHtml(text, images) {
-  if (!images?.length) return esc(text);
+function bodyHtml(text, images, refs) {
+  if (!images?.length) return withRefs(esc(text), refs);
   const parts = splitBody(text, images);
-  return parts.map((p, i) => (p ? `<div class="seg">${esc(shown(p))}</div>` : '') + (images[i] ? figureHtml(images[i], '', gap(images[i], parts[i + 1])) : '')).join('');
+  return parts.map((p, i) => (p ? `<div class="seg">${withRefs(esc(shown(p)), refs)}</div>` : '') + (images[i] ? figureHtml(images[i], '', gap(images[i], parts[i + 1])) : '')).join('');
+}
+
+// ---------- 引用已发表的新闻 ----------
+// 正文里单独一行 [[#编号]]，读者看到的是一张引用卡片
+const REF_LINE = /^[ \t]*\[\[#(\d+)\]\][ \t]*$/;
+const REF_FROM = { ja: '当社の記事より', 'zh-Hant': '引自本社報導', 'zh-Hans': '引自本社报道', en: 'From our earlier report' };
+const refsIn = (body) => [...new Set(String(body || '').split('\n').map((l) => Number(REF_LINE.exec(l)?.[1])).filter((n) => n > 0))];
+function withRefs(html, refs) {
+  return html.replace(/\n*^[ \t]*\[\[#(\d+)\]\][ \t]*$\n*/gm, (all, id) => {
+    const r = refs?.find((x) => x.id === Number(id));
+    if (!r) return '\n\n';
+    return `<a class="ref-card" href="#/a/${r.id}"><span class="ref-text"><span class="ref-from">${REF_FROM[S.lang] || REF_FROM.ja}</span><strong>${esc(r.title)}</strong><span class="ref-ex">${esc(r.excerpt)}</span><span class="ref-date">${date(r.created_at)}</span></span>${img(r.photo, 'ref-img')}</a>`;
+  });
+}
+// 在第 at 个段落后面插入一行引用；删除时返回它原来在第几个段落后面
+function addRef(body, at, id) {
+  const lines = body ? body.split('\n') : [];
+  let i = 0, seen = 0;
+  while (i < lines.length && seen < at) { if (lines[i].trim()) seen++; i++; }
+  lines.splice(i, 0, `[[#${id}]]`);
+  return lines.join('\n');
+}
+function dropRef(body, id) {
+  const lines = body.split('\n');
+  const gone = [];
+  let seen = 0;
+  const left = lines.filter((l) => {
+    if (Number(REF_LINE.exec(l)?.[1]) === id) { gone.push(seen); return false; }
+    if (l.trim()) seen++;
+    return true;
+  });
+  return { body: left.join('\n'), gone };
+}
+
+// 挑一条已发表的新闻（可搜索）
+function openRefPicker(done) {
+  const mask = document.createElement('div');
+  mask.className = 'crop-mask';
+  mask.innerHTML = `<div class="crop-panel ref-picker"><input type="search" placeholder="${tr('搜索已发表的新闻')}" maxlength="50"><div class="ref-list"></div><div class="actions"><button type="button" data-cancel>${tr('取消')}</button></div></div>`;
+  document.body.append(mask);
+  const input = $('input', mask), list = $('.ref-list', mask);
+  let timer = 0, asked = 0, found = [];
+  const close = () => { clearTimeout(timer); mask.remove(); removeEventListener('keydown', onKey); removeEventListener('hashchange', close); };
+  const onKey = (e) => { if (e.key === 'Escape') close(); };
+  addEventListener('keydown', onKey);
+  addEventListener('hashchange', close);
+  const load = guard(async () => {
+    const n = ++asked;
+    const rows = await api(`/articles?lang=${S.lang}&q=${encodeURIComponent(input.value.trim())}`);
+    if (n !== asked || !mask.isConnected) return;
+    found = rows.filter((a) => a.id !== newsDraft?.id).sort((a, b) => b.created_at - a.created_at);
+    list.innerHTML = found.map((a) => `<button type="button" data-id="${a.id}"><strong>${esc(a.title)}</strong><span>#${a.id}　${date(a.created_at)}</span></button>`).join('') || `<p class="note">${tr('没有找到')}</p>`;
+  });
+  input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(load, 250); });
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') e.preventDefault(); });
+  mask.addEventListener('click', (e) => {
+    if (e.target === mask || e.target.closest('[data-cancel]')) return close();
+    const b = e.target.closest('[data-id]');
+    if (!b) return;
+    close();
+    done(found.find((a) => a.id === Number(b.dataset.id)));
+  });
+  input.focus();
+  load();
 }
 
 // ---------- 编辑器 ----------
@@ -101,6 +165,7 @@ async function viewEditor(id) {
     <input id="etitle" placeholder="${tr('标题')}" maxlength="200">
     <div class="ed-bar">
       <label class="cv-file">${tr('🖼 插入图片')}<input type="file" id="inline" accept="image/*" multiple></label>
+      <button type="button" id="cite">${tr('引用已发表的新闻')}</button>
       <span id="imgtools" hidden>
         ${tool('left', tr('靠左'))}${tool('center', tr('居中'))}${tool('right', tr('靠右'))}${tool('wrapL', tr('左图右文'))}${tool('wrapR', tr('右图左文'))}
         <label>${tr('大小')} <input type="range" id="size" min="15" max="100"><output id="sizev"></output></label>
@@ -108,6 +173,7 @@ async function viewEditor(id) {
       </span>
     </div>
     <div class="article"><div class="body ed-doc" id="doc"></div></div>
+    <div id="cited" class="cited"></div>
     <button type="button" id="tr"></button>
     ${field('source_name', tr('来源名称（可空）'), 'text', `value="${esc(m.source_name)}"`)}${field('source_url', tr('来源链接（可空）'), 'url', `value="${esc(m.source_url)}"`)}
     <label>${tr('状态')}</label><select name="status">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${m.status === k ? 'selected' : ''}>${tr(v)}</option>`).join('')}</select>
@@ -135,6 +201,41 @@ async function viewEditor(id) {
     st.images.forEach((im, i) => { n += lineCount(parts[i]); im.at = n; });
   }
 
+  // 正文下面列出当前引用了哪些新闻
+  const titles = {};
+  function listRefs() {
+    const ids = refsIn(segs().join('\n'));
+    const box = $('#cited');
+    box.innerHTML = ids.length ? `<p class="note">${tr('正文里的 [[#编号]] 一行，发布后显示为引用卡片。')}</p>${ids.map((n) => `<div><span>#${n}　${esc(titles[n] ?? '')}</span><button type="button" data-uncite="${n}">${tr('移除引用')}</button></div>`).join('')}` : '';
+    const unknown = ids.filter((n) => titles[n] === undefined);
+    if (!unknown.length) return;
+    unknown.forEach((n) => { titles[n] = ''; });
+    guard(async () => {
+      const rows = await api(`/articles?lang=${S.lang}&ids=${unknown.join(',')}`);
+      unknown.forEach((n) => { titles[n] = rows.find((a) => a.id === n)?.title ?? tr('（没有发表或已删除，读者看不到）'); });
+      if (box.isConnected) listRefs();
+    })();
+  }
+  function cite(a) {
+    if (!a) return;
+    sync();
+    if (refsIn(st.bodies[st.lang]).includes(a.id)) return toast(tr('这条已经引用过了'));
+    titles[a.id] = a.title;
+    const { i, at } = point();
+    for (const [k] of LANGS) if (k === st.lang || st.bodies[k].trim()) st.bodies[k] = addRef(st.bodies[k], at, a.id);
+    st.images.slice(i).forEach((im) => { im.at += 1; });
+    st.dirty = true; touched = false; caret = null; sel = -1;
+    draw();
+  }
+  function uncite(id) {
+    sync();
+    const { gone } = dropRef(st.bodies[st.lang], id);
+    for (const [k] of LANGS) st.bodies[k] = dropRef(st.bodies[k], id).body;
+    st.images.forEach((im) => { im.at -= gone.filter((g) => g < im.at).length; });
+    st.dirty = true; touched = false; caret = null; sel = -1;
+    draw();
+  }
+
   function draw() {
     const parts = splitBody(st.bodies[st.lang], st.images);
     doc.innerHTML = '';
@@ -148,6 +249,7 @@ async function viewEditor(id) {
       if (im) doc.insertAdjacentHTML('beforeend', figureHtml(im, `<i class="rs ${['right', 'wrapR'].includes(im.align) ? 'w' : 'e'}"></i>`, `${gap(im, parts[i + 1])}${i === sel ? ' sel' : ''}`));
     });
     tools();
+    listRefs();
   }
   function tools() {
     const im = st.images[sel];
@@ -167,9 +269,8 @@ async function viewEditor(id) {
   }
   const thumbs = () => { $('#thumbs').innerHTML = st.photos.map((p, i) => `<figure>${img(p, '')}<button type="button" data-inline="${i}">${tr('放进正文')}</button> <button type="button" data-drop="${i}">${tr('移除')}</button></figure>`).join(''); };
 
-  // 在光标所在段落的下面放图片（选中了图片时，放在它下面）
-  function insert(list) {
-    sync();
+  // 光标所在段落的下面：第几段文字 i、第几个段落后面 at
+  function point() {
     const parts = segs();
     let i = st.images.length;
     let at = parts.reduce((n, p) => n + lineCount(p), 0);
@@ -180,7 +281,12 @@ async function viewEditor(id) {
       if (caret.offset >= 0) { const end = s.indexOf('\n', caret.offset); head = end < 0 ? s : s.slice(0, end); }
       at = parts.slice(0, i).reduce((n, p) => n + lineCount(p), 0) + lineCount(head);
     }
-    at = Math.max(st.images[i - 1]?.at ?? 0, Math.min(at, st.images[i]?.at ?? Infinity));
+    return { i, at: Math.max(st.images[i - 1]?.at ?? 0, Math.min(at, st.images[i]?.at ?? Infinity)) };
+  }
+  // 在光标所在段落的下面放图片（选中了图片时，放在它下面）
+  function insert(list) {
+    sync();
+    const { i, at } = point();
     st.images.splice(i, 0, ...list.map((p) => ({ photo: p.photo, r: p.r, at, w: 100, align: 'center', crop: { ...FULL } })));
     changed();
     sel = i + list.length - 1;
@@ -228,7 +334,9 @@ async function viewEditor(id) {
     if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); $('[data-act=remove]').click(); }
   };
 
-  doc.addEventListener('input', changed);
+  doc.addEventListener('input', () => { changed(); listRefs(); });
+  $('#cite').addEventListener('click', () => openRefPicker(cite));
+  $('#cited').addEventListener('click', (e) => { const n = e.target.dataset.uncite; if (n) uncite(Number(n)); });
   doc.addEventListener('focusin', () => { if (sel >= 0) { sel = -1; tools(); } });
   doc.addEventListener('paste', guard(async (e) => {
     const files = [...e.clipboardData.files].filter((x) => x.type.startsWith('image/'));
