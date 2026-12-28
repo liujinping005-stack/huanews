@@ -89,3 +89,9 @@ html.ui-admin .mu-card{display:none}
 .wk-info{display:flex;flex-wrap:wrap;gap:2px 14px;margin:8px 0 0;font-size:12px;color:var(--mute)}
 .issue-row{display:flex;align-items:center;gap:10px;margin:6px 0}
 .issue-row input{width:90px}
+
+/* AI 编辑部：模型选择和修改建议 */
+#editorialAdmin select{max-width:100%}
+.aiedit{border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:12px 0;overflow-wrap:anywhere}
+.aiedit input:not([type=checkbox]),.aiedit textarea{width:100%}
+.aiedit-old{white-space:pre-wrap;background:#f5f5f7;border-radius:10px;padding:10px 12px;margin:8px 0;max-height:220px;overflow:auto;font-size:13px}
