@@ -285,8 +285,8 @@ footer .wrap{max-width:1220px}
   #account a[href="#/saved"] button{width:38px;padding:0;justify-content:center;font-size:0}
   #account a[href="#/saved"] .ui-ico{width:18px;height:18px;margin:0}
   nav .wrap{gap:24px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}
-  .ui-mini{left:12px;width:34px}
-  .ui-stuck nav .wrap{padding-left:56px}
+  .ui-mini{left:10px;width:37px;background-size:auto 28px}
+  .ui-stuck nav .wrap{padding-left:58px}
   .ui-stuck .ui-mini{background-color:rgba(255,255,255,.01)}
   .hero-slider{width:calc(100% - 16px);margin-top:10px;border-radius:16px}
   .hero-slider .cap{font-size:13px;padding:30px 14px 12px}
