@@ -177,27 +177,27 @@ const empty = () => `<div class="empty">${t('empty')}</div>`;
 async function viewHome() {
   const lang = S.lang;
   const cats = shownCats().filter((id) => !isHeatCat(allCats.find((c) => c.id === id)));
-  const [latest, weekly, ...byCat] = await Promise.all([api(`/articles?lang=${lang}`), api(`/articles?lang=${lang}&cat=weekly`), ...cats.map((c) => api(`/articles?lang=${lang}&cat=${c}`))]);
+  const [latest, weekly, wkIssues, ...byCat] = await Promise.all([api(`/articles?lang=${lang}`), api(`/articles?lang=${lang}&cat=weekly`), api('/weekly/issues').catch(() => []), ...cats.map((c) => api(`/articles?lang=${lang}&cat=${c}`))]);
   if (!latest.length) return (main().innerHTML = empty());
   const [first, ...rest] = latest;
   main().innerHTML = `<div class="lead"><a href="#/a/${first.id}">${img(first.photo, 'hero')}<span class="kicker">${esc(t(first.category))}</span><h2>${esc(first.title)}</h2><p>${esc(first.excerpt)}</p>${meta(first)}</a>
     <div class="side">${rest.slice(0, 3).map((a) => `<article><a href="#/a/${a.id}"><span class="kicker">${esc(t(a.category))}</span><h3>${esc(a.title)}</h3>${meta(a)}</a></article>`).join('')}</div></div>
-    ${weekly.length ? `<section class="sec weekly-home"><h2><a href="#/weekly">${t('weekly')} <small>${day(weekly[0].created_at)}</small></a><a href="#/weekly">${t('more')} ›</a></h2><ol>${issues(weekly)[0].map((a) => `<li><a href="#/a/${a.id}">${esc(a.title)}</a></li>`).join('')}</ol></section>` : ''}
+    ${weekly.length ? `<section class="sec weekly-home"><h2><a href="#/weekly">${t('weekly')} <small>${issueNo(groupIssues(weekly, wkIssues)[0])} ${day(weekly[0].created_at)}</small></a><a href="#/weekly">${t('more')} ›</a></h2><ol>${groupIssues(weekly, wkIssues)[0].items.map((a) => `<li><a href="#/a/${a.id}">${esc(a.title)}</a></li>`).join('')}</ol></section>` : ''}
     <div class="cols">${cats.map((c, i) => `<section class="sec"><h2><a href="#/c/${c}">${esc(t(c))}</a><a href="#/c/${c}">${t('more')} ›</a></h2>${byCat[i].slice(0, 5).map((a, j) => item(a, j === 0)).join('') || empty()}</section>`).join('')}</div>`;
 }
 
 // 周刊：按发表日期分期
 const day = (ms) => new Intl.DateTimeFormat(S.lang, { year: 'numeric', month: 'short', day: 'numeric' }).format(ms);
-const issues = (list) => Object.values(list.reduce((o, a) => { (o[day(a.created_at)] ||= []).push(a); return o; }, {}));
 
 async function viewWeekly() {
   const load = (offset) => api(`/articles?lang=${S.lang}&cat=weekly&offset=${offset}`);
-  let list = await load(0);
+  const [first, wkIssues] = await Promise.all([load(0), api('/weekly/issues').catch(() => [])]);
+  let list = first;
   let more = list.length === 30;
   let show = null;
   const draw = () => {
-    main().innerHTML = `<div class="article weekly"><h1>${t('weekly')}</h1><p class="note">${t('weekly_note')}</p>${issues(list).map((g) => `<section class="sec"><h2>${day(g[0].created_at)}</h2>${g.map((a, i) => `<a class="item" href="#/a/${a.id}">${img(a.photo, 'thumb')}<span class="kicker">No.${i + 1}</span><h3>${esc(a.title)}</h3><p>${esc(a.excerpt)}${a.excerpt.length >= 160 ? '…' : ''}</p></a>`).join('')}</section>`).join('') || empty()}${more ? `<button id="more" class="full">${t('more')}</button>` : ''}</div>`;
-    if (list.length) main().prepend(show ||= showcase(issues(list)[0])); // 翻更多时轮播保持原位
+    main().innerHTML = `<div class="article weekly"><h1>${t('weekly')}</h1><p class="note">${t('weekly_note')}</p>${groupIssues(list, wkIssues).map((g) => `<section class="sec"><h2>${issueNo(g)} ${day(g.items[0].created_at)}</h2>${g.meta ? `<p class="wk-info">${issueInfo(g)}</p>` : ''}${g.items.map((a, i) => `<a class="item" href="#/a/${a.id}">${img(a.photo, 'thumb')}<span class="kicker">No.${i + 1}</span><h3>${esc(a.title)}</h3><p>${esc(a.excerpt)}${a.excerpt.length >= 160 ? '…' : ''}</p></a>`).join('')}</section>`).join('') || empty()}${more ? `<button id="more" class="full">${t('more')}</button>` : ''}</div>`;
+    if (list.length) main().prepend(show ||= showcase(groupIssues(list, wkIssues)[0])); // 翻更多时轮播保持原位
     $('#more')?.addEventListener('click', guard(async () => {
       const next = await load(list.length);
       more = next.length === 30;

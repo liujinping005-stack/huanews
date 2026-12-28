@@ -84,3 +84,8 @@ html.ui-admin .mu-card{display:none}
   .wk-cap{padding:14px 18px 0}
 }
 @media print{.mu{display:none}}
+
+.wk-head small{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 14px;margin-top:6px}
+.wk-info{display:flex;flex-wrap:wrap;gap:2px 14px;margin:8px 0 0;font-size:12px;color:var(--mute)}
+.issue-row{display:flex;align-items:center;gap:10px;margin:6px 0}
+.issue-row input{width:90px}
