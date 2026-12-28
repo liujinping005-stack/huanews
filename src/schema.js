@@ -18,12 +18,14 @@ const SQL = [
   `CREATE TABLE IF NOT EXISTS submissions (id INTEGER PRIMARY KEY AUTOINCREMENT, real_name TEXT NOT NULL, show_real INTEGER NOT NULL, pen_name TEXT DEFAULT '', title TEXT NOT NULL, body TEXT NOT NULL, source TEXT DEFAULT '', email TEXT NOT NULL, note TEXT DEFAULT '', category TEXT NOT NULL, new_category TEXT DEFAULT '', photos TEXT DEFAULT '[]', lang TEXT DEFAULT 'ja', status TEXT DEFAULT 'pending', article_id INTEGER, ip_hash TEXT, created_at INTEGER NOT NULL, reviewed_at INTEGER)`,
   `CREATE INDEX IF NOT EXISTS idx_submissions ON submissions(status, created_at)`,
   `CREATE TABLE IF NOT EXISTS layouts (article_id INTEGER PRIMARY KEY, data TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS tracks (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, intro TEXT DEFAULT '', reason TEXT DEFAULT '', mime TEXT NOT NULL, chunks INTEGER NOT NULL, size INTEGER NOT NULL, pos INTEGER DEFAULT 0, hidden INTEGER DEFAULT 0, ready INTEGER DEFAULT 0, created_at INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS track_chunks (track_id INTEGER NOT NULL, n INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY(track_id,n))`,
   `CREATE TABLE IF NOT EXISTS quotes (symbol TEXT PRIMARY KEY, data TEXT NOT NULL, updated_at INTEGER NOT NULL)`,
 ];
 let ready = false;
 export async function ensureSchema(env) {
   if (ready) return;
-  const t = await env.DB.prepare("SELECT name FROM sqlite_master WHERE name='layouts'").first();
+  const t = await env.DB.prepare("SELECT name FROM sqlite_master WHERE name='track_chunks'").first();
   if (!t) await env.DB.batch(SQL.map((s) => env.DB.prepare(s)));
   ready = true;
 }

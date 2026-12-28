@@ -51,6 +51,7 @@ async function mountWeekly() {
   box.innerHTML = `<p class="note">${tr('每周二从上一周（周一到周日）AI 抓取的新闻里选 10 条，以政治、经济、AI 科技为主，扩写后发表。发表前 3 小时开始制作。')}</p>
     <form>
       <p><label class="inline"><input type="checkbox" name="on" ${w.on ? 'checked' : ''}>${tr('每周自动制作')}</label><label class="inline"><input type="checkbox" name="auto" ${w.auto ? 'checked' : ''}>${tr('到时间自动发表（取消则存为草稿，你看过再发）')}</label></p>
+      <p><label class="inline"><input type="checkbox" name="images" ${w.images ? 'checked' : ''}>${tr('自动给周刊配 AI 插图')}</label> <button type="button" id="wimg">${tr('现在补插图')}</button></p>
       <label>${tr('周二几点发表（东京时间）')}</label><select name="hour">${Array.from({ length: 24 }, (_, h) => `<option value="${h}" ${w.hour === h ? 'selected' : ''}>${h}:00</option>`).join('')}</select>
       <p><button class="primary">${tr('保存')}</button> <button type="button" id="wrun">${tr('立即生成一期')}</button></p>
     </form>
@@ -59,9 +60,23 @@ async function mountWeekly() {
   const f = box.querySelector('form');
   f.addEventListener('submit', guard(async (e) => {
     e.preventDefault();
-    await api('/admin/weekly', 'PUT', { on: f.elements.on.checked, auto: f.elements.auto.checked, hour: Number(f.elements.hour.value) });
+    await api('/admin/weekly', 'PUT', { on: f.elements.on.checked, auto: f.elements.auto.checked, images: f.elements.images.checked, hour: Number(f.elements.hour.value) });
     toast(tr('已保存'));
     await mountWeekly();
+  }));
+  $('#wimg').addEventListener('click', guard(async (e) => {
+    const b = e.target.closest('button');
+    b.disabled = true;
+    let made = 0, fails = 0;
+    try {
+      for (;;) {
+        b.textContent = tr('画图中…已完成 {n} 张', { n: made });
+        const r = await api('/admin/weekly/illustrate', 'POST');
+        made += r.made;
+        if (r.error && ++fails >= 3) { toast(r.error); break; }
+        if (!r.left) { toast(made ? tr('画好了 {n} 张', { n: made }) : tr('没有需要配图的周刊文章')); break; }
+      }
+    } finally { b.disabled = false; b.textContent = tr('现在补插图'); }
   }));
   $('#wrun').addEventListener('click', guard(async () => {
     if (!confirm(tr('用最近 7 天的新闻马上做一期？做好后按上面的设置发表。'))) return;

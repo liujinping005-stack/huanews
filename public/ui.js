@@ -57,7 +57,7 @@
     }
   }
   const UI_MARKS = /(?:🔖|👍|✏|⏸|▶)\uFE0F?\s?/u;
-  const ADMIN_MARKS = /(?:🤖|📊|📮|🗂|🖼|📢|📅|👤|📰|💬|🔗|⚙|✏|✂|✉|⏳|✅|❌|📌)\uFE0F?\s?/u;
+  const ADMIN_MARKS = /(?:🎵|🤖|📊|📮|🗂|🖼|📢|📅|👤|📰|💬|🔗|⚙|✏|✂|✉|⏳|✅|❌|📌)\uFE0F?\s?/u;
   function cleanMarks() {
     one('#account a[href="#/saved"] button')?.setAttribute('aria-label', t('bookmarks'));
     all('#account button, #tabs [data-auto], .actions [data-like], .actions [data-save], a[href^="#/edit/"] > button').forEach((el) => swap(el, UI_MARKS));

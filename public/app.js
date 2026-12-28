@@ -194,8 +194,10 @@ async function viewWeekly() {
   const load = (offset) => api(`/articles?lang=${S.lang}&cat=weekly&offset=${offset}`);
   let list = await load(0);
   let more = list.length === 30;
+  let show = null;
   const draw = () => {
     main().innerHTML = `<div class="article weekly"><h1>${t('weekly')}</h1><p class="note">${t('weekly_note')}</p>${issues(list).map((g) => `<section class="sec"><h2>${day(g[0].created_at)}</h2>${g.map((a, i) => `<a class="item" href="#/a/${a.id}">${img(a.photo, 'thumb')}<span class="kicker">No.${i + 1}</span><h3>${esc(a.title)}</h3><p>${esc(a.excerpt)}${a.excerpt.length >= 160 ? '…' : ''}</p></a>`).join('')}</section>`).join('') || empty()}${more ? `<button id="more" class="full">${t('more')}</button>` : ''}</div>`;
+    if (list.length) main().prepend(show ||= showcase(issues(list)[0])); // 翻更多时轮播保持原位
     $('#more')?.addEventListener('click', guard(async () => {
       const next = await load(list.length);
       more = next.length === 30;
@@ -227,7 +229,7 @@ async function viewArticle(id) {
   const saved = marks().includes(a.id);
   main().innerHTML = `<article class="article"><span class="kicker">${esc(t(a.category))}</span><h1>${esc(a.title)}</h1>
     <div class="meta">${date(a.created_at)}${a.source_name ? ' · ' + esc(a.source_name) : ''} · ${a.views} ${t('views')}${a.status !== 'published' ? ` · [${esc(a.status)}]` : ''}</div>
-    ${a.photos.map((p) => img(p, 'photo')).join('')}
+    ${a.photos.map(figure).join('')}
     <div class="body">${bodyHtml(a.body, a.images)}</div>
     ${a.origin === 'admin' ? '' : `<div class="note">${t(a.origin === 'user' ? 'usernote' : 'ainote')}</div>`}
     ${a.source_url ? `<p><a href="${esc(a.source_url)}" target="_blank" rel="noopener noreferrer"><u>${t('source')} ↗</u></a></p>` : ''}

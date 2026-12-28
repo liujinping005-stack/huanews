@@ -7,6 +7,7 @@ import { market } from './market.js';
 import { heatmap } from './heatmap.js';
 import { publicBanner } from './banner.js';
 import { publicNotice } from './notice.js';
+import { publicMusic, musicChunk } from './music.js';
 import { getAbout } from './about.js';
 import { LANGS } from './ai.js';
 import { getCategories } from './categories.js';
@@ -31,7 +32,7 @@ async function api(req, env, ctx, url) {
     if (origin && new URL(origin).host !== url.host) fail(403, 'forbidden');
     if (!(req.headers.get('content-type') || '').startsWith('application/json')) fail(415, 'bad_input');
     const raw = await req.text();
-    if (raw.length > (path === '/api/admin/photos' || path === '/api/submit/photo' ? 800000 : 200000)) fail(413, 'too_large');
+    if (raw.length > (path === '/api/admin/photos' || path === '/api/submit/photo' || /^\/api\/admin\/music\/\d+\/chunk$/.test(path) ? 800000 : 200000)) fail(413, 'too_large');
     try { body = JSON.parse(raw || '{}') || {}; } catch { fail(400, 'bad_input'); }
   }
   await ensureSchema(env);
@@ -49,6 +50,9 @@ async function api(req, env, ctx, url) {
     return new Response(bytes, { headers: { 'content-type': p.mime, 'cache-control': 'public, max-age=86400', 'x-content-type-options': 'nosniff' } });
   }
 
+  const mu = /^\/api\/music\/(\d+)\/(\d+)$/.exec(path);
+  if (mu && method === 'GET') return musicChunk(env, Number(mu[1]), Number(mu[2]));
+
   if (path === '/api/submit/photo' && method === 'POST') return json(await submitPhoto(req, env, body));
   if (path === '/api/submit' && method === 'POST') return json(await submit(req, env, body));
 
@@ -59,6 +63,7 @@ async function api(req, env, ctx, url) {
   if (path === '/api/banner' && method === 'GET') return json(await publicBanner(env));
   if (path === '/api/categories' && method === 'GET') return json((await getCategories(env)).map(({ id, names, hidden }) => ({ id, names, hidden })));
   if (path === '/api/notice' && method === 'GET') return json(await publicNotice(env, lang));
+  if (path === '/api/music' && method === 'GET') return json(await publicMusic(env));
   if (path === '/api/about' && method === 'GET') return json(await getAbout(env));
   if (path.startsWith('/api/admin/')) { if (!admin) fail(401, 'login_required'); return adminRoutes(req, env, path, body, url); }
 

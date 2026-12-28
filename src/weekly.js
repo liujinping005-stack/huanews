@@ -2,13 +2,14 @@
 // 免费版每次定时任务能做的事有限，所以一次只做一步（选稿一步，之后每步扩写一条）
 import { fail, now, clean, getSetting, setSetting } from './util.js';
 import { pickWeekly, expandArticle, translateOne, LANGS } from './ai.js';
+import { illustrateOne } from './illustrate.js';
 import { getPolicy } from './editorial.js';
 import { insertArticle, fetchFeedText, fingerprint, similar } from './ingest.js';
 
 export const WEEKLY_COUNT = 10;
 const DAY = 864e5;
 const JST = 9 * 36e5;
-const EMPTY = { on: true, auto: true, hour: 12 };
+const EMPTY = { on: true, auto: true, hour: 12, images: true };
 const QUOTA = /4006|neurons|daily free allocation/i;
 
 export const getWeeklySettings = async (env) => ({ ...EMPTY, ...(await getSetting(env, 'weekly', {})) });
@@ -117,6 +118,13 @@ export async function weeklyStep(env) {
   return worked;
 }
 
+// 周刊文章做完后，每次定时任务补一张插图。返回 true 表示这次用掉了
+export async function weeklyImageStep(env) {
+  if (!(await getWeeklySettings(env)).images) return false;
+  const r = await illustrateOne(env);
+  return r.made > 0 || (!!r.error && !QUOTA.test(r.error));
+}
+
 export async function weeklyStatus(env) {
   const s = await getWeeklySettings(env);
   const job = await getSetting(env, 'weekly_job', null);
@@ -125,7 +133,7 @@ export async function weeklyStatus(env) {
 
 export async function saveWeekly(env, body) {
   const hour = Math.min(23, Math.max(0, Math.round(Number(body.hour))));
-  await setSetting(env, 'weekly', { on: !!body.on, auto: !!body.auto, hour: Number.isFinite(hour) ? hour : EMPTY.hour });
+  await setSetting(env, 'weekly', { on: !!body.on, auto: !!body.auto, images: body.images !== false, hour: Number.isFinite(hour) ? hour : EMPTY.hour });
   return { ok: true };
 }
 

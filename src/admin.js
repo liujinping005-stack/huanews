@@ -7,6 +7,8 @@ import { getBanner, saveBanner } from './banner.js';
 import { getNotice, saveNotice } from './notice.js';
 import { editorialState, editorialChat, savePolicy, clearChat, duplicateCandidates, deleteDuplicates } from './editorial.js';
 import { weeklyStatus, saveWeekly, runWeeklyNow } from './weekly.js';
+import { adminMusic, saveMusicSettings, addTrack, addChunk, updateTrack, orderTracks, deleteTrack } from './music.js';
+import { illustrateOne } from './illustrate.js';
 import { getAbout, saveAbout } from './about.js';
 import { cleanFigures, getFigures, INLINE_POS } from './layout.js';
 import { listSubmissions, reviewSubmission, deleteSubmission } from './submit.js';
@@ -117,6 +119,16 @@ export async function adminRoutes(req, env, path, body, url) {
   if (path === '/api/admin/weekly' && m === 'GET') return json(await weeklyStatus(env));
   if (path === '/api/admin/weekly' && m === 'PUT') return json(await saveWeekly(env, body));
   if (path === '/api/admin/weekly/run' && m === 'POST') return json(await runWeeklyNow(env));
+  if (path === '/api/admin/weekly/illustrate' && m === 'POST') return json(await illustrateOne(env));
+  if (path === '/api/admin/music' && m === 'GET') return json(await adminMusic(env));
+  if (path === '/api/admin/music' && m === 'PUT') return json(await saveMusicSettings(env, body));
+  if (path === '/api/admin/music' && m === 'POST') return json(await addTrack(env, body));
+  if (path === '/api/admin/music/order' && m === 'PUT') return json(await orderTracks(env, body));
+  if (path.startsWith('/api/admin/music/') && id) {
+    if (path.endsWith('/chunk') && m === 'POST') return json(await addChunk(env, id, body));
+    if (m === 'PUT') return json(await updateTrack(env, id, body));
+    if (m === 'DELETE') return json(await deleteTrack(env, id));
+  }
   if (path === '/api/admin/editorial' && m === 'GET') return json(await editorialState(env));
   if (path === '/api/admin/editorial' && m === 'PUT') return json(await savePolicy(env, body));
   if (path === '/api/admin/editorial' && m === 'DELETE') return json(await clearChat(env));

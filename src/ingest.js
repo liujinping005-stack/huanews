@@ -1,7 +1,7 @@
 import { now, clean, safeUrl, getSetting, setSetting } from './util.js';
 import { writeArticle, judgeDuplicates } from './ai.js';
 import { getPolicy, logFiltered } from './editorial.js';
-import { publishDue, weeklyStep } from './weekly.js';
+import { publishDue, weeklyStep, weeklyImageStep } from './weekly.js';
 import { getCategories, activeCategories, keywordSource } from './categories.js';
 
 export const DEFAULT_SOURCES = [
@@ -310,7 +310,7 @@ export async function tick(env, time) {
     if (category) await runCategory(env, category.id, opts, report);
   }
   // 轮到做周刊时，这次就不写普通新闻，避免超出单次上限
-  if (slot === 0 || !(await weeklyStep(env))) await runWrite(env, opts, report);
+  if (slot === 0 || !((await weeklyStep(env)) || (await weeklyImageStep(env)))) await runWrite(env, opts, report);
   if (JSON.stringify(report) !== before) await setSetting(env, 'last_run', report);
 }
 
