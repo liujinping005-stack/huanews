@@ -1,8 +1,6 @@
 // 管理界面的日语、英语对照：'中文原文': [日本語, English]
 // 代码里写 tr('中文原文')，没有对照的语言（简体、繁体）直接显示中文
 const AT = {
-  "华洋 AI": ["華洋 AI", "華洋 AI"],
-  "💬 华洋 AI": ["💬 華洋 AI", "💬 華洋 AI"],
   "在下面用对话告诉访客用的 AI：你是谁、什么问题怎么回答、工作要求。先输入那个 AI 的管理员密码。": ["訪問者向けの AI に、あなたが誰か・どう答えるか・作業の指示を会話で伝えます。先にその AI の管理者パスワードを入力してください。", "Tell the visitor AI by chatting who you are, how to answer, and how to work. Enter that AI’s admin password first."],
   "在新页面打开": ["新しいページで開く", "Open in a new page"],
   "引用已发表的新闻": ["掲載済みの記事を引用", "Cite a published article"],
