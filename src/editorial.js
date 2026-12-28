@@ -11,6 +11,7 @@ export async function editorialState(env) {
     policy: await getPolicy(env), chat: await getSetting(env, 'ai_chat', []), filtered: await getSetting(env, 'filtered', []),
     models: CHAT_MODELS, model: CHAT_MODELS.some(([m]) => m === saved) ? saved : CHAT_MODELS[0][0],
     pending: await getSetting(env, 'ai_pending', []),
+    swaps: (await getSetting(env, 'ai_swaps', [])).map(({ newId, id, title, newTitle, at }) => ({ newId, id, title, newTitle, at })),
     undo: (await getSetting(env, 'ai_undo', [])).map(({ at, id, title }) => ({ at, id, title })),
   };
 }
@@ -84,7 +85,7 @@ export async function editorialChat(env, body) {
 
   const reply = String(r.reply || (proposals.length ? '修改建议列在下面，请确认。' : '这次没有生成修改。请指定新闻编号或换一种说法。')).slice(0, 2000);
   const policy = typeof r.policy === 'string' && r.policy.trim() ? r.policy.trim().slice(0, 1500) : old;
-  const note = proposals.length ? `\n（提出了对 ${proposals.map((p) => `#${p.id}`).join('、')} 的修改，待确认）` : '';
+  const note = proposals.length ? `\n（提出了对 ${proposals.map((p) => `#${p.id}`).join('、')} 的修改）` : '';
   await setSetting(env, 'ai_chat', [...history, { me: true, text: message, at: now() }, { me: false, text: reply + note, at: now() }].slice(-40));
   if (policy !== old) await setSetting(env, 'policy', policy);
   return { reply: reply + note, policy, changed: policy !== old, proposals: proposals.length, skipped };
@@ -158,7 +159,7 @@ export async function clearChat(env) {
 // 清理旧的重复新闻。只针对 AI 抓取的；置顶和永久保存的不动
 export async function duplicateCandidates(env) {
   const { results } = await env.DB.prepare(
-    `SELECT id, created_at, views, json_extract(i18n,'$.ja.title') title,
+    `SELECT id, created_at, views, status, json_extract(i18n,'$.ja.title') title, json_extract(i18n,'$."zh-Hans".title') zh,
        (SELECT COUNT(*) FROM remarks r WHERE r.article_id=a.id) comments, (keep=1 OR pinned=1) locked
      FROM articles a WHERE origin='ai' ORDER BY created_at DESC LIMIT 5000`).all();
   return results;

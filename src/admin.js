@@ -6,6 +6,7 @@ import { DEFAULT_SYMBOLS } from './market.js';
 import { getBanner, saveBanner } from './banner.js';
 import { getNotice, saveNotice } from './notice.js';
 import { editorialState, editorialChat, savePolicy, clearChat, duplicateCandidates, deleteDuplicates, applyEdit, discardEdit, undoEdit } from './editorial.js';
+import { swapNews, undoSwap } from './swap.js';
 import { weeklyStatus, saveWeekly, runWeeklyNow } from './weekly.js';
 import { adminMusic, saveMusicSettings, addTrack, addChunk, updateTrack, orderTracks, deleteTrack } from './music.js';
 import { illustrateOne, redoIllustrations } from './illustrate.js';
@@ -139,6 +140,8 @@ export async function adminRoutes(req, env, path, body, url) {
   if (path === '/api/admin/editorial/apply' && m === 'POST') return json(await applyEdit(env, body));
   if (path === '/api/admin/editorial/discard' && m === 'POST') return json(await discardEdit(env, body));
   if (path === '/api/admin/editorial/undo' && m === 'POST') return json(await undoEdit(env, body));
+  if (path === '/api/admin/editorial/swap' && m === 'POST') return json(await swapNews(env, body));
+  if (path === '/api/admin/editorial/unswap' && m === 'POST') return json(await undoSwap(env, body));
   if (path === '/api/admin/duplicates' && m === 'GET') return json(await duplicateCandidates(env));
   if (path === '/api/admin/duplicates' && m === 'POST') return json(await deleteDuplicates(env, body));
   if (path === '/api/admin/notice' && m === 'GET') return json(await getNotice(env));

@@ -1,6 +1,6 @@
 // 后台「AI 编辑部」：和 AI 对话，整理编辑方针；让 AI 提出新闻修改，确认后应用
 Object.assign(AT, {
-  '也可以让它改新闻（标题、正文、栏目、下架、置顶）。它先给出建议，你点“应用”才生效，之后还能撤销。': ['記事の修正（見出し・本文・カテゴリ・非公開・固定）も頼めます。提案を確認して「適用」を押すまで反映されず、後で元に戻せます。', 'It can also edit news (headline, text, category, hiding, pinning). It proposes first; nothing changes until you press Apply, and you can undo.'],
+  '也可以让它改新闻（标题、正文、栏目、下架、置顶）。默认改完直接生效，可以撤销；想先看一眼就取消下面的勾。': ['記事の修正（見出し・本文・カテゴリ・非公開・固定）も頼めます。通常はすぐ反映され、元に戻せます。先に確認したい場合は下のチェックを外してください。', 'It can also edit news (headline, text, category, hiding, pinning). Changes apply right away and can be undone; untick the box below to review first.'],
   '选择模型': ['モデル', 'Model'],
   '针对哪条新闻（可不选）': ['対象の記事（任意）', 'Article (optional)'],
   '不指定': ['指定なし', 'None'],
@@ -24,7 +24,32 @@ Object.assign(AT, {
   '最近应用的修改': ['最近適用した変更', 'Recently applied'],
   '撤销': ['元に戻す', 'Undo'],
   '已撤销': ['元に戻しました', 'Undone'],
+  '换成另一条新闻': ['別のニュースに差し替える', 'Swap for another story'],
+  '重复的新闻': ['重複している記事', 'Repeated stories'],
+  '点一下就从新闻源里找一条没报过的写好换上，原来那条下架（可撤销）。这里没列出来的，打开那条新闻也有同样的按钮。': ['ボタンを押すと、ニュースソースから未掲載の話題を選んで書き、差し替えます（元の記事は非公開、取り消し可）。ここにない記事は、記事ページの同じボタンを使ってください。', 'One press picks an unreported story from your sources, writes it and puts it in place; the old one is hidden (you can undo). For others, the same button is on the article page.'],
+  '没有发现重复的新闻': ['重複している記事はありません', 'No repeated stories found'],
+  '和这条重复：': ['重複先：', 'Repeats: '],
+  '正在找新消息并改写，约半分钟…': ['別の話題を探して執筆中（30 秒ほど）…', 'Finding and writing another story (about half a minute)…'],
+  '换好了，原来那条已下架': ['差し替えました。元の記事は非公開です', 'Swapped; the old story is hidden'],
+  '最近换掉的新闻': ['最近差し替えた記事', 'Recently swapped'],
+  '改成了：': ['差し替え後：', 'Now: '],
+  '改完直接生效（可撤销）': ['確認せずにすぐ反映する（元に戻せます）', 'Apply changes right away (can be undone)'],
+  '（这次没有改动任何新闻）': ['（記事は何も変更していません）', '(No article was changed.)'],
+  '直接说标题里的词就行，例如：把半导体那条的标题改得客观一点': ['見出しの言葉で指定できます。例：半導体の記事の見出しをもっと中立に', 'Just use words from the headline, e.g. make the chip story headline more neutral'],
 });
+
+// 一键把重复的新闻换成另一条
+async function swapNews(id, button, then) {
+  if (button.disabled) return;
+  const old = button.textContent;
+  button.disabled = true; button.textContent = tr('正在找新消息并改写，约半分钟…');
+  try {
+    const r = await api('/admin/editorial/swap', 'POST', { id });
+    if (r.error) return toast(r.error);
+    toast(tr('换好了，原来那条已下架'));
+    await then(r);
+  } finally { button.disabled = false; button.textContent = old; }
+}
 
 async function mountEditorial() {
   const box = $('#editorialAdmin');
@@ -33,6 +58,7 @@ async function mountEditorial() {
   const bubble = (m) => `<div class="aichat-msg ${m.me ? 'me' : ''}">${esc(m.text)}</div>`;
   const name = (a) => (a.i18n[S.lang] || a.i18n.ja || Object.values(a.i18n)[0]).title;
   const status = (s) => tr(STATUS[s] || s);
+  const autoApply = store.get('aiauto') !== '0';
   const card = (p) => `<div class="aiedit" data-key="${esc(p.key)}">
     <p class="meta"><a href="#/a/${p.id}">#${p.id}</a> ${tr('原标题')}：${esc(p.old.title)}</p>
     ${p.next.title || p.next.body ? `<details><summary>${tr('看原文')}</summary><div class="aiedit-old">${esc(p.old.body)}</div></details>
@@ -43,13 +69,16 @@ async function mountEditorial() {
     ${'pinned' in p.next ? `<p>${tr('置顶')}：<b>${tr(p.next.pinned ? '是' : '否')}</b></p>` : ''}
     ${p.next.title || p.next.body ? `<label class="inline"><input type="checkbox" data-f="sync" checked>${tr('同步另外三种语言')}</label>` : ''}
     <div class="actions"><button type="button" class="primary" data-apply>${tr('应用')}</button><button type="button" data-discard>${tr('放弃')}</button></div></div>`;
-  box.innerHTML = `<p class="note">${tr('在这里告诉 AI 你最近关注什么、不想看什么、你的立场。它会整理成下面的「编辑方针」，之后抓新闻和做周刊都照着选。AI 只调整选题和侧重，不会改动事实。')}</p>
-    <p class="meta">${tr('也可以让它改新闻（标题、正文、栏目、下架、置顶）。它先给出建议，你点“应用”才生效，之后还能撤销。')}</p>
+  box.innerHTML = `<h3>${tr('重复的新闻')}</h3><p class="meta">${tr('点一下就从新闻源里找一条没报过的写好换上，原来那条下架（可撤销）。这里没列出来的，打开那条新闻也有同样的按钮。')}</p><div id="aidups"></div>
+    ${d.swaps.length ? `<details><summary>${tr('最近换掉的新闻')}</summary><ul class="aifiltered">${d.swaps.map((s) => `<li><s>${esc(s.title)}</s><br>${tr('改成了：')}<a href="#/a/${s.newId}">${esc(s.newTitle)}</a> <button type="button" data-unswap="${s.newId}">${tr('撤销')}</button></li>`).join('')}</ul></details>` : ''}
+    <p class="note">${tr('在这里告诉 AI 你最近关注什么、不想看什么、你的立场。它会整理成下面的「编辑方针」，之后抓新闻和做周刊都照着选。AI 只调整选题和侧重，不会改动事实。')}</p>
+    <p class="meta">${tr('也可以让它改新闻（标题、正文、栏目、下架、置顶）。默认改完直接生效，可以撤销；想先看一眼就取消下面的勾。')}</p>
     <label>${tr('选择模型')}</label><select id="aimodel">${d.models.map(([m, n]) => `<option value="${m}" ${m === d.model ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
     <div class="aichat">${d.chat.map(bubble).join('') || `<p class="meta">${tr('例如：最近主要关注半导体和 AI；不要娱乐八卦。')}</p>`}</div>
+    <label class="inline"><input type="checkbox" id="aiauto" ${autoApply ? 'checked' : ''}>${tr('改完直接生效（可撤销）')}</label>
     <div id="aipending">${d.pending.length ? `<h3>${tr('等你确认的修改')}</h3>${d.pending.map(card).join('')}` : ''}</div>
     <form id="aiform"><label>${tr('针对哪条新闻（可不选）')}</label><select name="article"><option value="">${tr('不指定')}</option>${arts.map((a) => `<option value="${a.id}">#${a.id} ${esc(name(a).slice(0, 40))}</option>`).join('')}</select>
-      <textarea name="message" rows="3" maxlength="1500" placeholder="${tr('例如：把 #12 的标题改得更客观；最近那条关于关税的新闻先下架。')}"></textarea>
+      <textarea name="message" rows="3" maxlength="1500" placeholder="${tr('直接说标题里的词就行，例如：把半导体那条的标题改得客观一点')}"></textarea>
       <p class="meta">${tr('旧新闻不在列表里时，在话里写 #编号（打开新闻后网址最后的数字）。对话和抓新闻共用 Cloudflare 每天的免费额度。')}</p>
       <p><button class="primary">${tr('发送')}</button> <button type="button" id="aiclear">${tr('清空对话')}</button></p></form>
     ${d.undo.length ? `<h3>${tr('最近应用的修改')}</h3><ul class="aifiltered">${d.undo.map((u) => `<li><a href="#/a/${u.id}">#${u.id}</a> ${esc(u.title)} <span class="meta">${date(u.at)}</span> <button type="button" data-undo="${u.at}" data-id="${u.id}">${tr('撤销')}</button></li>`).join('')}</ul>` : ''}
@@ -61,6 +90,23 @@ async function mountEditorial() {
   const list = box.querySelector('.aichat');
   list.scrollTop = list.scrollHeight;
   const form = $('#aiform');
+  $('#aiauto').addEventListener('change', (e) => store.set('aiauto', e.target.checked ? '1' : '0'));
+  // 刚提出的修改排在最前面，逐条应用
+  async function applyAll(n) {
+    const { pending } = await api('/admin/editorial');
+    let done = 0;
+    for (const p of pending.slice(0, n)) {
+      const r = await api('/admin/editorial/apply', 'POST', { key: p.key, sync: true });
+      if (r.error) toast(r.error); else done++;
+    }
+    if (done === n) toast(tr('已修改'));
+  }
+  box.querySelectorAll('[data-unswap]').forEach((b) => b.addEventListener('click', guard(async () => {
+    await api('/admin/editorial/unswap', 'POST', { id: b.dataset.unswap });
+    toast(tr('已撤销'));
+    await mountEditorial();
+  })));
+  listDups();
   form.addEventListener('submit', guard(async (e) => {
     e.preventDefault();
     const input = form.elements.message;
@@ -71,9 +117,12 @@ async function mountEditorial() {
     try {
       const r = await api('/admin/editorial/chat', 'POST', { message, model: $('#aimodel').value, article: form.elements.article.value, lang: S.lang });
       if (r.error) return toast(r.error);
-      if (r.proposals) return await mountEditorial(); // 有修改建议：重画页面显示出来
+      if (r.proposals) {
+        if ($('#aiauto').checked) await applyAll(r.proposals);
+        return await mountEditorial(); // 重画页面显示结果
+      }
       list.querySelector('p.meta')?.remove();
-      list.insertAdjacentHTML('beforeend', bubble({ me: true, text: message }) + bubble({ text: r.reply }));
+      list.insertAdjacentHTML('beforeend', bubble({ me: true, text: message }) + bubble({ text: `${r.reply}\n${tr('（这次没有改动任何新闻）')}` }));
       list.scrollTop = list.scrollHeight;
       input.value = '';
       if (r.changed) { $('#policy').value = r.policy; toast(tr('编辑方针已更新')); }
@@ -112,6 +161,18 @@ async function mountEditorial() {
     toast(tr('已保存'));
   }));
 }
+
+// AI 编辑部顶部：自动列出重复的新闻，一键换掉
+const listDups = guard(async () => {
+  const box = $('#aidups');
+  if (!box) return;
+  const found = findOldDuplicates((await api('/admin/duplicates')).filter((r) => r.status === 'published'))
+    .sort((a, b) => b.created_at - a.created_at).slice(0, 10);
+  if (!box.isConnected) return;
+  const name = (r) => (S.lang.startsWith('zh') && r.zh) || r.title;
+  box.innerHTML = found.map((f) => `<div class="aidup"><div><a href="#/a/${f.id}">${esc(name(f))}</a><span class="meta">${tr('和这条重复：')}${esc(f.like)}</span></div><button type="button" data-swap="${f.id}">${tr('换成另一条新闻')}</button></div>`).join('') || `<p class="meta">${tr('没有发现重复的新闻')}</p>`;
+  box.querySelectorAll('[data-swap]').forEach((b) => b.addEventListener('click', guard(() => swapNews(Number(b.dataset.swap), b, () => mountEditorial()))));
+});
 
 // ---------- 清理旧的重复新闻 ----------
 function titlePairs(title) {

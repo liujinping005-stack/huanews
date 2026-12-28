@@ -233,7 +233,7 @@ async function viewArticle(id) {
     <div class="body">${bodyHtml(a.body, a.images, a.refs)}</div>
     ${a.origin === 'admin' ? '' : `<div class="note">${t(a.origin === 'user' ? 'usernote' : 'ainote')}</div>`}
     ${a.source_url ? `<p><a href="${esc(a.source_url)}" target="_blank" rel="noopener noreferrer"><u>${t('source')} ↗</u></a></p>` : ''}
-    <div class="actions"><button data-like class="${a.liked ? 'on' : ''}">👍 ${t('like')} ${a.likes || ''}</button><button data-save class="${saved ? 'on' : ''}">🔖 ${t('bookmark')}</button><button id="share">${t('share')}</button>${S.admin ? `<a href="#/edit/${a.id}"><button>✏️ ${t('admin')}</button></a>` : ''}</div>
+    <div class="actions"><button data-like class="${a.liked ? 'on' : ''}">👍 ${t('like')} ${a.likes || ''}</button><button data-save class="${saved ? 'on' : ''}">🔖 ${t('bookmark')}</button><button id="share">${t('share')}</button>${S.admin ? `<a href="#/edit/${a.id}"><button>✏️ ${t('admin')}</button></a>` : ''}${S.admin && a.status === 'published' && a.category !== 'weekly' ? `<button data-swap="${a.id}">${tr('换成另一条新闻')}</button>` : ''}</div>
     <section class="comments"><h3>${t('comments')} (${a.comments.length})</h3>
     <form id="cform"><div class="meta" id="replying"></div>
       <input name="name" maxlength="30" placeholder="${t('yourname')}" value="${esc(store.get('name') || '')}" required>
@@ -248,6 +248,7 @@ async function viewArticle(id) {
     if ('save' in b.dataset) { const list = marks(); store.set('marks', JSON.stringify(list.includes(a.id) ? list.filter((x) => x !== a.id) : [a.id, ...list].slice(0, 90))); b.classList.toggle('on'); }
     if (b.dataset.reply) { parent = Number(b.dataset.reply); $('#replying').textContent = `↪ ${b.dataset.name}`; $('#cform textarea').focus(); }
     if (b.dataset.del && confirm(t('confirm'))) { await api(`/comments/${b.dataset.del}`, 'DELETE'); await viewArticle(id); }
+    if (b.dataset.swap) await swapNews(Number(b.dataset.swap), b, (r) => { location.hash = `#/a/${r.id}`; });
     if (b.id === 'share') { await navigator.clipboard.writeText(location.href); toast(t('copied')); }
   }));
   $('#cform').addEventListener('submit', (e) => {
