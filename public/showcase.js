@@ -10,13 +10,43 @@ const wkText = () => WK_T[S.lang] || WK_T.ja;
 const isAiPhoto = (id) => String(id || '').startsWith(AI_PHOTO);
 const figure = (id) => (isAiPhoto(id) ? `<figure class="ai-fig">${img(id, 'photo')}<figcaption>${wkText().ai}</figcaption></figure>` : img(id, 'photo'));
 
+// 期号、生成时间、收录范围。时间一律按东京时间
+const WK_ISSUE = {
+  ja: { no: '第{n}号', range: '対象期間', made: '作成日時', jst: '東京時間' },
+  'zh-Hant': { no: '第{n}號', range: '收錄範圍', made: '生成時間', jst: '東京時間' },
+  'zh-Hans': { no: '第{n}号', range: '收录范围', made: '生成时间', jst: '东京时间' },
+  en: { no: 'No. {n}', range: 'Covers', made: 'Generated', jst: 'Tokyo time' },
+};
+const issueNo = (g) => (g.meta ? (WK_ISSUE[S.lang] || WK_ISSUE.ja).no.replace('{n}', g.meta.no) : '');
+function issueInfo(g) {
+  if (!g.meta) return '';
+  const w = WK_ISSUE[S.lang] || WK_ISSUE.ja;
+  const fmt = (ms, time) => new Intl.DateTimeFormat(S.lang, { timeZone: 'Asia/Tokyo', year: 'numeric', month: 'numeric', day: 'numeric', ...(time ? { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' } : {}) }).format(ms);
+  const { from, to, made } = g.meta;
+  const midnight = (ms) => (ms + 9 * 36e5) % 864e5 === 0;
+  const range = midnight(from) && midnight(to) ? `${fmt(from)} ～ ${fmt(to - 1)}` : `${fmt(from, true)} ～ ${fmt(to, true)}`;
+  return `<span>${w.range}: ${range}</span><span>${w.made}: ${fmt(made, true)}</span><span>(${w.jst})</span>`;
+}
+// 按期分组，新的在前
+function groupIssues(list, meta) {
+  const groups = new Map();
+  for (const a of list) {
+    const m = meta.find((x) => x.ids.includes(a.id));
+    const key = m ? m.at : day(a.created_at);
+    if (!groups.has(key)) groups.set(key, { meta: m, items: [] });
+    groups.get(key).items.push(a);
+  }
+  return [...groups.values()];
+}
+
 let wkTimer = 0;
-function showcase(items) {
+function showcase(group) {
   const w = wkText();
+  const items = group.items;
   const el = document.createElement('section');
   el.className = 'wk-show';
   const n = items.length;
-  el.innerHTML = `<div class="wk-head"><span class="wk-seal">週刊</span><p class="wk-en">WEEKLY DIGEST</p><h2>${w.head}</h2><small>${day(items[0].created_at)}</small></div>
+  el.innerHTML = `<div class="wk-head"><span class="wk-seal">週刊 ${issueNo(group)}</span><p class="wk-en">WEEKLY DIGEST</p><h2>${w.head}</h2><small>${issueInfo(group) || day(items[0].created_at)}</small></div>
     <div class="wk-stage"><div class="wk-track">${items.map((a, i) => `<a class="wk-card tone${i % 3}" href="#/a/${a.id}" data-i="${i}">
         ${a.photo ? `<img src="/api/photos/${esc(a.photo)}" alt="" loading="${i < 2 || i === n - 1 ? 'eager' : 'lazy'}" draggable="false">` : ''}
         ${isAiPhoto(a.photo) ? `<span class="wk-ai">${w.ai}</span>` : ''}

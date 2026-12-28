@@ -1,6 +1,10 @@
 // 管理界面的日语、英语对照：'中文原文': [日本語, English]
 // 代码里写 tr('中文原文')，没有对照的语言（简体、繁体）直接显示中文
 const AT = {
+  "全部重新画": ["すべて描き直す", "Redraw all"],
+  "把现有的 AI 插图换成新画的？你自己上传的照片不会动。": ["今の AI 挿絵を新しく描き直しますか？自分でアップロードした写真は変わりません。", "Replace the current AI illustrations with new ones? Your own photos stay."],
+  "期号（改完自动保存）": ["号数（変更すると自動保存）", "Issue numbers (saved on change)"],
+  "{n} 篇": ["{n} 本", "{n} articles"],
   "🎵 音乐": ["🎵 音楽", "🎵 Music"],
   "音乐": ["音楽", "Music"],
   "访客打开网站后，左下角出现音乐小浮窗并开始播放。多数浏览器和手机不允许网页自己出声，这时会在访客第一次点页面时开始。访客按过暂停的话，下次不会自动播放。": ["サイトを開くと左下に小さな音楽プレーヤーが出て再生します。多くのブラウザやスマホは自動で音を出せないため、その場合は最初にページをタップした時に始まります。一時停止した人には、次回は自動再生しません。", "A small player appears bottom-left and starts playing. Most browsers and phones block sound until the first tap, so it then starts on the visitor’s first tap. Visitors who paused won’t get autoplay next time."],

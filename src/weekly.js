@@ -3,6 +3,7 @@
 import { fail, now, clean, getSetting, setSetting } from './util.js';
 import { pickWeekly, expandArticle, translateOne, LANGS } from './ai.js';
 import { illustrateOne } from './illustrate.js';
+import { syncIssues } from './issues.js';
 import { getPolicy } from './editorial.js';
 import { insertArticle, fetchFeedText, fingerprint, similar } from './ingest.js';
 
@@ -115,6 +116,7 @@ export async function weeklyStep(env) {
   }
   job.busy = 0;
   await setSetting(env, 'weekly_job', job);
+  if (job.done && job.ids.length) await syncIssues(env); // 记下这一期的号码和收录范围
   return worked;
 }
 
@@ -128,7 +130,7 @@ export async function weeklyImageStep(env) {
 export async function weeklyStatus(env) {
   const s = await getWeeklySettings(env);
   const job = await getSetting(env, 'weekly_job', null);
-  return { ...s, next: nextPublish(now(), s.hour), job: job && { done: job.done, i: job.i, total: job.picks?.length ?? WEEKLY_COUNT, made: job.ids.length, error: clean(job.error, 200), started: job.started } };
+  return { ...s, issues: (await syncIssues(env)).map(({ ids, ...x }) => ({ ...x, count: ids.length })).reverse().slice(0, 8), next: nextPublish(now(), s.hour), job: job && { done: job.done, i: job.i, total: job.picks?.length ?? WEEKLY_COUNT, made: job.ids.length, error: clean(job.error, 200), started: job.started } };
 }
 
 export async function saveWeekly(env, body) {
