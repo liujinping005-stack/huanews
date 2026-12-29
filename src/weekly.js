@@ -81,7 +81,7 @@ async function expand(env, job) {
 }
 
 // 返回 true 表示这次定时任务已经用来做周刊了
-export async function weeklyStep(env) {
+export async function weeklyStep(env, byHand = false) {
   const s = await getWeeklySettings(env);
   let job = await getSetting(env, 'weekly_job', null);
   const t = now();
@@ -91,8 +91,11 @@ export async function weeklyStep(env) {
     const to = mondayOf(publishAt);
     // 发表时间前 3 小时开始制作；部署晚了的话，一天内补做
     if (t < publishAt - 3 * 36e5 || t >= publishAt + DAY || job?.key === to) return false;
+    // 这段时间里已经手动做出一期了，就不再自动做第二期
+    if (job?.manual && job.ids.length && job.started >= publishAt - 3 * 36e5) return false;
     job = newJob({ key: to, from: to - 7 * DAY, to, publishAt });
-  } else if (!s.on && !job.manual) return false;
+  } else if (!s.on && !job.manual && !byHand) return false;
+  if (!byHand && job.waitUntil > t) return false; // 额度用完了，等恢复
   if (job.busy > t - 5 * 60e3) return false;
   job.busy = t;
   await setSetting(env, 'weekly_job', job);
@@ -109,15 +112,30 @@ export async function weeklyStep(env) {
     console.log(`weekly: ${e.message}`);
     worked = false;
     job.error = e.message.slice(0, 200);
-    job.fails++;
-    // AI 额度用完就等着；其他错误同一条失败 3 次则跳过
-    if (!QUOTA.test(e.message) && job.picks && ++job.tries >= 3) { job.i++; job.tries = 0; }
-    if (job.fails >= 200 || now() > job.started + 2 * DAY) job.done = true;
+    // AI 额度用完不算失败：等到东京时间早上 9 点额度恢复再接着做
+    if (QUOTA.test(e.message)) job.waitUntil = (Math.floor(now() / DAY) + 1) * DAY;
+    else {
+      job.fails++;
+      // 同一条失败 3 次则跳过
+      if (job.picks && ++job.tries >= 3) { job.i++; job.tries = 0; }
+    }
+    if (job.fails >= 50 || now() > job.started + 2 * DAY) job.done = true;
   }
   job.busy = 0;
   await setSetting(env, 'weekly_job', job);
   if (job.done && job.ids.length) await syncIssues(env); // 记下这一期的号码和收录范围
   return worked;
+}
+
+// 后台开着页面时连续做：浏览器一次要求做一步，不用等定时任务
+export async function weeklyNext(env) {
+  let job = await getSetting(env, 'weekly_job', null);
+  const busy = !!job && !job.done && job.busy > now() - 5 * 60e3;
+  if (job && !job.done && !busy) await weeklyStep(env, true);
+  await publishDue(env);
+  job = await getSetting(env, 'weekly_job', null);
+  if (!job) return { done: true, i: 0, total: 0, made: 0, error: '' };
+  return { done: job.done, busy, i: job.i, total: job.picks?.length ?? WEEKLY_COUNT, made: job.ids.length, error: clean(job.error, 200), quota: QUOTA.test(job.error) };
 }
 
 // 周刊文章做完后，每次定时任务补一张插图。返回 true 表示这次用掉了

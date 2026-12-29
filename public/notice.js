@@ -53,7 +53,7 @@ async function mountWeekly() {
       <p><label class="inline"><input type="checkbox" name="on" ${w.on ? 'checked' : ''}>${tr('每周自动制作')}</label><label class="inline"><input type="checkbox" name="auto" ${w.auto ? 'checked' : ''}>${tr('到时间自动发表（取消则存为草稿，你看过再发）')}</label></p>
       <p><label class="inline"><input type="checkbox" name="images" ${w.images ? 'checked' : ''}>${tr('自动给周刊配 AI 插图')}</label> <button type="button" id="wimg">${tr('现在补插图')}</button> <button type="button" id="wredo">${tr('全部重新画')}</button></p>
       <label>${tr('周二几点发表（东京时间）')}</label><select name="hour">${Array.from({ length: 24 }, (_, h) => `<option value="${h}" ${w.hour === h ? 'selected' : ''}>${h}:00</option>`).join('')}</select>
-      <p><button class="primary">${tr('保存')}</button> <button type="button" id="wrun">${tr('立即生成一期')}</button></p>
+      <p><button class="primary">${tr('保存')}</button> <button type="button" id="wrun">${tr(j && !j.done ? '继续制作' : '立即生成一期')}</button></p>
     </form>
     <div class="note">${tr('下次发表 {d}', { d: date(w.next) })}<br>${state}${j?.error ? `<br>${esc(j.error)}` : ''}</div>
     ${w.issues.length ? `<h3>${tr('期号（改完自动保存）')}</h3>${w.issues.map((x) => `<p class="issue-row"><input type="number" min="0" max="9999" value="${x.no}" data-issue="${x.at}"> <span class="meta">${date(x.made)} · ${tr('{n} 篇', { n: x.count })}</span></p>`).join('')}` : ''}
@@ -91,10 +91,25 @@ async function mountWeekly() {
     await api('/admin/weekly/issues', 'PUT', { at: Number(input.dataset.issue), no: Number(input.value) });
     toast(tr('已保存'));
   })));
-  $('#wrun').addEventListener('click', guard(async () => {
-    if (!confirm(tr('用最近 7 天的新闻马上做一期？做好后按上面的设置发表。'))) return;
-    await api('/admin/weekly/run', 'POST');
-    toast(tr('已开始制作'));
+  $('#wrun').addEventListener('click', guard(async (e) => {
+    const b = e.target.closest('button');
+    if (!j || j.done) {
+      if (!confirm(tr('用最近 7 天的新闻马上做一期？做好后按上面的设置发表。'))) return;
+      await api('/admin/weekly/run', 'POST');
+    }
+    b.disabled = true;
+    b.textContent = tr('制作中…已完成 {i}/{total}（请不要关闭本页）', { i: j && !j.done ? j.i : 0, total: j && !j.done ? j.total : 10 });
+    let errors = 0;
+    try {
+      for (;;) {
+        const r = await api('/admin/weekly/step', 'POST');
+        b.textContent = tr('制作中…已完成 {i}/{total}（请不要关闭本页）', { i: r.i, total: r.total });
+        if (r.done) { toast(r.error || tr('做好了，共 {n} 篇', { n: r.made })); break; }
+        if (r.quota) { toast(tr('今天的 AI 免费额度用完了，早上 9 点恢复后会自动接着做')); break; }
+        if (r.busy) await new Promise((ok) => setTimeout(ok, 10000));
+        else if (r.error && ++errors >= 5) { toast(r.error); break; }
+      }
+    } finally { b.disabled = false; }
     await mountWeekly();
   }));
 }

@@ -7,7 +7,7 @@ import { getBanner, saveBanner } from './banner.js';
 import { getNotice, saveNotice } from './notice.js';
 import { editorialState, editorialChat, savePolicy, clearChat, duplicateCandidates, deleteDuplicates, applyEdit, discardEdit, undoEdit } from './editorial.js';
 import { swapNews, undoSwap } from './swap.js';
-import { weeklyStatus, saveWeekly, runWeeklyNow } from './weekly.js';
+import { weeklyStatus, saveWeekly, runWeeklyNow, weeklyNext } from './weekly.js';
 import { adminMusic, saveMusicSettings, addTrack, addChunk, updateTrack, orderTracks, deleteTrack } from './music.js';
 import { illustrateOne, redoIllustrations } from './illustrate.js';
 import { setIssueNumber } from './issues.js';
@@ -120,6 +120,7 @@ export async function adminRoutes(req, env, path, body, url) {
   if (path === '/api/admin/about' && m === 'PUT') return json(await saveAbout(env, body));
   if (path === '/api/admin/weekly' && m === 'GET') return json(await weeklyStatus(env));
   if (path === '/api/admin/weekly' && m === 'PUT') return json(await saveWeekly(env, body));
+  if (path === '/api/admin/weekly/step' && m === 'POST') return json(await weeklyNext(env));
   if (path === '/api/admin/weekly/run' && m === 'POST') return json(await runWeeklyNow(env));
   if (path === '/api/admin/weekly/illustrate' && m === 'POST') return json(await illustrateOne(env));
   if (path === '/api/admin/weekly/redo' && m === 'POST') return json(await redoIllustrations(env));

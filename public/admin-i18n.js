@@ -1,6 +1,10 @@
 // 管理界面的日语、英语对照：'中文原文': [日本語, English]
 // 代码里写 tr('中文原文')，没有对照的语言（简体、繁体）直接显示中文
 const AT = {
+  "继续制作": ["作成を続ける", "Continue"],
+  "制作中…已完成 {i}/{total}（请不要关闭本页）": ["作成中… {i}/{total}（このページを閉じないでください）", "Working… {i}/{total} done (keep this page open)"],
+  "做好了，共 {n} 篇": ["完成しました（{n} 本）", "Done: {n} articles"],
+  "今天的 AI 免费额度用完了，早上 9 点恢复后会自动接着做": ["本日の AI 無料枠を使い切りました。朝 9 時に回復すると自動で再開します", "Today’s free AI allowance is used up; it resumes automatically after 9:00 JST"],
   "在下面用对话告诉访客用的 AI：你是谁、什么问题怎么回答、工作要求。先输入那个 AI 的管理员密码。": ["訪問者向けの AI に、あなたが誰か・どう答えるか・作業の指示を会話で伝えます。先にその AI の管理者パスワードを入力してください。", "Tell the visitor AI by chatting who you are, how to answer, and how to work. Enter that AI’s admin password first."],
   "在新页面打开": ["新しいページで開く", "Open in a new page"],
   "引用已发表的新闻": ["掲載済みの記事を引用", "Cite a published article"],
