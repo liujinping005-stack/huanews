@@ -2,7 +2,36 @@ import { stripRefs, keepRefs } from './refs.js';
 
 export const LANGS = ['ja', 'zh-Hant', 'zh-Hans', 'en'];
 
+// 站长自己的 Google Gemini API。密钥放在 Cloudflare 的机密 GEMINI_API_KEY 里，不写进代码
+async function callGemini(env, system, user) {
+  let last;
+  // 第一个模型被限流时换省一档的
+  for (const id of [env.GEMINI_MODEL || 'gemini-3.8-flash', 'gemini-3.5-flash-lite']) {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${id}:generateContent`, {
+      method: 'POST',
+      headers: { 'x-goog-api-key': env.GEMINI_API_KEY, 'content-type': 'application/json' },
+      body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: user }] }] }),
+    });
+    if (!res.ok) { last = new Error(`Google API ${res.status}: ${(await res.text()).replace(/\s+/g, ' ').slice(0, 120)}`); continue; }
+    const out = await res.json();
+    const text = (out.candidates?.[0]?.content?.parts || []).filter((p) => !p.thought).map((p) => p.text || '').join('');
+    if (text) return text;
+    last = new Error(`Google API ${id}: empty reply`);
+  }
+  throw last;
+}
+
+// 先用 Cloudflare 的免费额度；它回答“额度用完”时改用 Google
 async function callModel(env, system, user, model) {
+  try { return await callCloudflare(env, system, user, model); }
+  catch (e) {
+    if (!env.GEMINI_API_KEY || !/4006|neurons|daily free allocation/i.test(e.message)) throw e;
+    try { return await callGemini(env, system, user); }
+    catch (g) { throw new Error(`${e.message.slice(0, 40)} ／ ${g.message}`); }
+  }
+}
+
+async function callCloudflare(env, system, user, model) {
   // model：后台对话里指定的 Cloudflare 模型
   if (env.ANTHROPIC_API_KEY && !model) {
     const res = await fetch('https://api.anthropic.com/v1/messages', {
