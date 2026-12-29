@@ -5,14 +5,14 @@ export const LANGS = ['ja', 'zh-Hant', 'zh-Hans', 'en'];
 // 站长自己的 Google Gemini API。密钥放在 Cloudflare 的机密 GEMINI_API_KEY 里，不写进代码
 async function callGemini(env, system, user) {
   let last;
-  // 第一个模型被限流时换省一档的
-  for (const id of [env.GEMINI_MODEL || 'gemini-3.8-flash', 'gemini-3.5-flash-lite']) {
+  // 某个模型太忙或被限流时，依次换别的
+  for (const id of new Set([env.GEMINI_MODEL || 'gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.1-flash-lite'])) {
     const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${id}:generateContent`, {
       method: 'POST',
       headers: { 'x-goog-api-key': env.GEMINI_API_KEY, 'content-type': 'application/json' },
       body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: user }] }] }),
     });
-    if (!res.ok) { last = new Error(`Google API ${res.status}: ${(await res.text()).replace(/\s+/g, ' ').slice(0, 120)}`); continue; }
+    if (!res.ok) { last = new Error(`Google API ${res.status}: ${(await res.text()).replace(/\s+/g, ' ').slice(0, 60)}`); continue; }
     const out = await res.json();
     const text = (out.candidates?.[0]?.content?.parts || []).filter((p) => !p.thought).map((p) => p.text || '').join('');
     if (text) return text;
@@ -21,13 +21,55 @@ async function callGemini(env, system, user) {
   throw last;
 }
 
-// 先用 Cloudflare 的免费额度；它回答“额度用完”时改用 Google
+// 站长的 OpenRouter 密钥（机密 OPENROUTER_API_KEY）。只用 :free 的免费模型，不用 DeepSeek；
+// 免费名单经常换，所以现查现选。想固定某个模型可设变量 OPENROUTER_MODEL
+let freeCache = { at: 0, ids: [] };
+async function freeModels() {
+  if (Date.now() - freeCache.at < 36e5 && freeCache.ids.length) return freeCache.ids;
+  const res = await fetch('https://openrouter.ai/api/v1/models');
+  if (!res.ok) throw new Error(`OpenRouter API ${res.status}: model list`);
+  const prefer = [/gemma/, /qwen/, /gpt-oss/, /glm/, /llama/, /nemotron/, /mistral/];
+  const rank = (id) => { const i = prefer.findIndex((p) => p.test(id)); return i < 0 ? prefer.length : i; };
+  const ids = ((await res.json()).data || [])
+    .filter((m) => m.id.endsWith(':free') && !/deepseek|guard|safety|embed|rerank|-vl\b|coder/i.test(m.id)
+      && (m.context_length || 0) >= 16000 && (m.architecture?.output_modalities || ['text']).join() === 'text')
+    .map((m) => m.id).sort((x, y) => rank(x) - rank(y));
+  freeCache = { at: Date.now(), ids };
+  return ids;
+}
+
+async function callOpenRouter(env, system, user) {
+  const ids = env.OPENROUTER_MODEL ? [env.OPENROUTER_MODEL] : (await freeModels()).slice(0, 3);
+  let last = new Error('OpenRouter API: no free model');
+  for (const id of ids) {
+    const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${env.OPENROUTER_API_KEY}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ model: id, messages: [{ role: 'system', content: system }, { role: 'user', content: user }], max_tokens: 4000, temperature: 0.2 }),
+    });
+    const raw = await res.text();
+    let out = null;
+    try { out = JSON.parse(raw); } catch {}
+    const text = res.ok ? out?.choices?.[0]?.message?.content : '';
+    if (text) return text;
+    last = new Error(`OpenRouter API ${out?.error?.code || res.status}: ${String(out?.error?.message || raw).replace(/\s+/g, ' ').slice(0, 60)}`);
+    if (res.status === 401) break; // 密钥不对，换模型也没用
+  }
+  throw last;
+}
+
+// 先用 Cloudflare 的免费额度；它回答“额度用完”时依次改用 Google、OpenRouter（填了哪个密钥用哪个）
 async function callModel(env, system, user, model) {
   try { return await callCloudflare(env, system, user, model); }
   catch (e) {
-    if (!env.GEMINI_API_KEY || !/4006|neurons|daily free allocation/i.test(e.message)) throw e;
-    try { return await callGemini(env, system, user); }
-    catch (g) { throw new Error(`${e.message.slice(0, 40)} ／ ${g.message}`); }
+    if (!/4006|neurons|daily free allocation/i.test(e.message)) throw e;
+    const errors = [e.message.slice(0, 30)];
+    for (const [key, call] of [[env.GEMINI_API_KEY, callGemini], [env.OPENROUTER_API_KEY, callOpenRouter]]) {
+      if (!key) continue;
+      try { return await call(env, system, user); } catch (x) { errors.push(x.message); }
+    }
+    if (errors.length === 1) throw e;
+    throw new Error(errors.join(' ／ '));
   }
 }
 

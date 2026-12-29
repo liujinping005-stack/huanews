@@ -56,6 +56,7 @@ async function mountWeekly() {
       <p><button class="primary">${tr('保存')}</button> <button type="button" id="wrun">${tr(j && !j.done ? '继续制作' : '立即生成一期')}</button></p>
     </form>
     <div class="note">${tr('下次发表 {d}', { d: date(w.next) })}<br>${state}${j?.error ? `<br>${esc(j.error)}` : ''}</div>
+    ${w.groups.length ? `<h3>${tr('换掉周刊里的新闻')}</h3><p class="meta">${tr('点“换一条”，从已经发布的新闻里挑一条顶替。原来那条只是隐藏。')}</p>${w.groups.map((g, i) => `<details class="wk-swap" ${i ? '' : 'open'}><summary>${g.no === null ? tr('还没发表的') : `週刊 ${tr('第 {n} 号', { n: g.no })}`}</summary>${g.items.map((a) => `<div class="wk-row"><a href="#/a/${a.id}">${esc(a.titles[S.lang] || a.titles.ja || a.titles['zh-Hans'] || a.titles['zh-Hant'] || a.titles.en || `#${a.id}`)}</a><button type="button" data-swap="${a.id}">${tr('换一条')}</button></div>`).join('')}</details>`).join('')}` : ''}
     ${w.issues.length ? `<h3>${tr('期号（改完自动保存）')}</h3>${w.issues.map((x) => `<p class="issue-row"><input type="number" min="0" max="9999" value="${x.no}" data-issue="${x.at}"> <span class="meta">${date(x.made)} · ${tr('{n} 篇', { n: x.count })}</span></p>`).join('')}` : ''}
     <p class="note">${tr('生成的文章在“新闻管理”里，可以修改、加图或删除。AI 扩写可能出错，重要内容请核对来源。')}</p>`;
   const f = box.querySelector('form');
@@ -87,6 +88,33 @@ async function mountWeekly() {
     await api('/admin/weekly/redo', 'POST');
     await drawAll(b);
   }));
+  box.querySelectorAll('[data-swap]').forEach((btn) => btn.addEventListener('click', guard(async () => {
+    const row = btn.closest('.wk-row');
+    const open = row.nextElementSibling?.classList.contains('wk-pick');
+    box.querySelectorAll('.wk-pick').forEach((x) => x.remove());
+    if (open) return;
+    const pick = document.createElement('div');
+    pick.className = 'wk-pick';
+    pick.innerHTML = `<p><input type="search" maxlength="50" placeholder="${tr('输入关键词搜已发布的新闻')}"> <button type="button">${tr('搜索')}</button></p><div></div>`;
+    row.after(pick);
+    const input = pick.querySelector('input');
+    const list = pick.querySelector('div');
+    const find = guard(async () => {
+      const found = (await api(`/articles?lang=${S.lang}&q=${encodeURIComponent(input.value.trim())}`)).filter((a) => a.category !== 'weekly');
+      list.innerHTML = found.length ? found.map((a) => `<button type="button" class="wk-cand" data-from="${a.id}"><span class="meta">${date(a.created_at)}</span> ${esc(a.title)}</button>`).join('') : `<p class="meta">${tr('没有找到')}</p>`;
+    });
+    pick.querySelector('p button').addEventListener('click', find);
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); find(); } });
+    list.addEventListener('click', guard(async (e) => {
+      const b = e.target.closest('[data-from]');
+      if (!b || !confirm(tr('用这条新闻顶替周刊里的那一条？'))) return;
+      b.disabled = true;
+      await api('/admin/weekly/replace', 'POST', { id: Number(btn.dataset.swap), from: Number(b.dataset.from) });
+      toast(tr('已换好'));
+      await mountWeekly();
+    }));
+    await find();
+  })));
   box.querySelectorAll('[data-issue]').forEach((input) => input.addEventListener('change', guard(async () => {
     await api('/admin/weekly/issues', 'PUT', { at: Number(input.dataset.issue), no: Number(input.value) });
     toast(tr('已保存'));
@@ -107,7 +135,10 @@ async function mountWeekly() {
         if (r.done) { toast(r.error || tr('做好了，共 {n} 篇', { n: r.made })); break; }
         if (r.quota && !r.busy) { toast(tr('Cloudflare 回答“额度用完”（看板有余额时也可能这样）。程序每半小时自动再试，也可以过一会儿点“继续制作”')); break; }
         if (r.busy) await new Promise((ok) => setTimeout(ok, 10000));
-        else if (r.error && ++errors >= 5) { toast(r.error); break; }
+        else if (r.error) {
+          if (++errors >= 8) { toast(r.error); break; }
+          await new Promise((ok) => setTimeout(ok, 15000)); // 备用接口太忙时等一会儿再试
+        } else errors = 0;
       }
     } finally { b.disabled = false; }
     await mountWeekly();

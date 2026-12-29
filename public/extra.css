@@ -123,3 +123,11 @@ html.ui-admin .mu-card{display:none}
 .foot-about a.foot-ai{border:0;color:#fff;font-weight:700;background:linear-gradient(90deg,#2563eb,#7c3aed,#db2777,#ea580c,#059669,#0891b2,#2563eb);background-size:300% 100%;animation:ai-flow 6s linear infinite,ai-glow 4s ease-in-out infinite;text-shadow:0 1px 2px rgba(0,0,0,.3)}
 @keyframes ai-flow{to{background-position:300% 0}}
 @keyframes ai-glow{0%,100%{box-shadow:0 0 14px rgba(124,58,237,.65)}33%{box-shadow:0 0 18px rgba(219,39,119,.65)}66%{box-shadow:0 0 18px rgba(8,145,178,.65)}}
+
+/* 后台：周刊换稿 */
+.wk-swap{margin:8px 0}.wk-swap summary{cursor:pointer;font-weight:700}
+.wk-row{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)}
+.wk-row a{min-width:0;overflow-wrap:anywhere}.wk-row button{flex:none}
+.wk-pick{margin:8px 0 12px;padding:10px;background:#f5f5f7;border-radius:10px}.wk-pick input{width:min(320px,70%)}
+.wk-pick>div{max-height:320px;overflow:auto}
+.wk-pick button.wk-cand{display:block;width:100%;text-align:left;margin:4px 0;white-space:normal;height:auto}

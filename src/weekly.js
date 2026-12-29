@@ -1,8 +1,8 @@
 // 周刊：每周二从上一周 AI 抓取的新闻里选 10 条重大新闻，扩写后定时发表。
 // 免费版每次定时任务能做的事有限，所以一次只做一步（选稿一步，之后每步扩写一条）
-import { fail, now, clean, getSetting, setSetting } from './util.js';
+import { fail, now, clean, randomHex, getSetting, setSetting } from './util.js';
 import { pickWeekly, expandArticle, translateOne, LANGS } from './ai.js';
-import { illustrateOne } from './illustrate.js';
+import { illustrateOne, AI_PHOTO } from './illustrate.js';
 import { syncIssues } from './issues.js';
 import { getPolicy } from './editorial.js';
 import { insertArticle, fetchFeedText, fingerprint, similar } from './ingest.js';
@@ -13,6 +13,7 @@ const JST = 9 * 36e5;
 const EMPTY = { on: true, auto: true, hour: 12, images: true };
 const QUOTA = /4006|neurons|daily free allocation/i;
 const RETRY = 30 * 60e3;
+const BUSY = /(Google|OpenRouter) API (429|5\d\d)/; // 备用接口暂时太忙或限流，很快再试
 
 export const getWeeklySettings = async (env) => ({ ...EMPTY, ...(await getSetting(env, 'weekly', {})) });
 
@@ -114,7 +115,7 @@ export async function weeklyStep(env, byHand = false) {
     worked = false;
     job.error = e.message.slice(0, 200);
     // AI 额度用完不算失败。Cloudflare 有时看板还有余额也报用完，所以每半小时再试一次，不干等到第二天
-    if (QUOTA.test(e.message)) job.waitUntil = now() + RETRY;
+    if (QUOTA.test(e.message)) job.waitUntil = BUSY.test(e.message) ? 0 : now() + RETRY;
     else {
       job.fails++;
       // 同一条失败 3 次则跳过
@@ -136,7 +137,7 @@ export async function weeklyNext(env) {
   await publishDue(env);
   job = await getSetting(env, 'weekly_job', null);
   if (!job) return { done: true, i: 0, total: 0, made: 0, error: '' };
-  return { done: job.done, busy, i: job.i, total: job.picks?.length ?? WEEKLY_COUNT, made: job.ids.length, error: clean(job.error, 200), quota: QUOTA.test(job.error) };
+  return { done: job.done, busy, i: job.i, total: job.picks?.length ?? WEEKLY_COUNT, made: job.ids.length, error: clean(job.error, 200), quota: QUOTA.test(job.error) && !BUSY.test(job.error) };
 }
 
 // 周刊文章做完后，每次定时任务补一张插图。返回 true 表示这次用掉了
@@ -146,10 +147,53 @@ export async function weeklyImageStep(env) {
   return r.made > 0 || (!!r.error && !QUOTA.test(r.error));
 }
 
+// 后台列出周刊里的文章（按期分组；不在任何一期的是还没发表的草稿）
+async function weeklyItems(env, issues) {
+  const { results } = await env.DB.prepare(`SELECT id,status,json_extract(i18n,'$.ja.title') ja,json_extract(i18n,'$."zh-Hans".title') zhs,
+    json_extract(i18n,'$."zh-Hant".title') zht,json_extract(i18n,'$.en.title') en FROM articles WHERE origin='weekly' AND status<>'hidden' ORDER BY created_at DESC LIMIT 80`).all();
+  const items = results.map((r) => ({ id: r.id, status: r.status, titles: { ja: r.ja, 'zh-Hans': r.zhs, 'zh-Hant': r.zht, en: r.en } }));
+  const groups = [...issues].reverse().map((x) => ({ no: x.no, items: items.filter((a) => x.ids.includes(a.id)) }));
+  const known = new Set(issues.flatMap((x) => x.ids));
+  groups.unshift({ no: null, items: items.filter((a) => !known.has(a.id)) });
+  return groups.filter((g) => g.items.length).slice(0, 4);
+}
+
+// 把周刊里的一条换成已经发布过的新闻（原样使用，不用 AI）。原来那条只是隐藏，可在新闻管理里找回
+export async function replaceWeekly(env, body) {
+  const old = await env.DB.prepare("SELECT * FROM articles WHERE id=? AND origin='weekly' AND status<>'hidden'").bind(Number(body.id) || 0).first();
+  const src = await env.DB.prepare("SELECT * FROM articles WHERE id=? AND origin<>'weekly' AND status='published'").bind(Number(body.from) || 0).first();
+  if (!old || !src) fail(404, 'not_found');
+  const row = await insertArticle(env, { category: 'weekly', origin: 'weekly', i18n: {}, source_name: src.source_name, url: src.source_url, status: old.status, created_at: old.created_at });
+  // 照片复制一份给周刊这条，正文和排版里引用的编号一起换掉
+  const layout = await env.DB.prepare('SELECT data FROM layouts WHERE article_id=?').bind(src.id).first();
+  let i18n = src.i18n;
+  let figures = layout?.data || '';
+  const { results: photos } = await env.DB.prepare('SELECT id FROM photos WHERE article_id=?').bind(src.id).all();
+  for (const p of photos.slice(0, 20)) {
+    const id = p.id.startsWith(AI_PHOTO) ? AI_PHOTO + randomHex(12) : randomHex(16);
+    await env.DB.prepare('INSERT INTO photos(id,article_id,pos,mime,data,created_at) SELECT ?,?,pos,mime,data,? FROM photos WHERE id=?').bind(id, row.id, now(), p.id).run();
+    i18n = i18n.replaceAll(p.id, id);
+    figures = figures.replaceAll(p.id, id);
+  }
+  if (figures) await env.DB.prepare('INSERT INTO layouts(article_id,data) VALUES(?,?)').bind(row.id, figures).run();
+  await env.DB.batch([
+    env.DB.prepare('UPDATE articles SET i18n=? WHERE id=?').bind(i18n, row.id),
+    env.DB.prepare("UPDATE articles SET status='hidden' WHERE id=?").bind(old.id),
+  ]);
+  // 期号和正在制作的任务里，用新编号顶替旧编号
+  const swap = (ids) => ids.map((x) => (x === old.id ? row.id : x));
+  const issues = await getSetting(env, 'weekly_issues', []);
+  await setSetting(env, 'weekly_issues', issues.map((x) => ({ ...x, ids: swap(x.ids) })));
+  const job = await getSetting(env, 'weekly_job', null);
+  if (job?.ids.includes(old.id)) await setSetting(env, 'weekly_job', { ...job, ids: swap(job.ids) });
+  return { ok: true, id: row.id };
+}
+
 export async function weeklyStatus(env) {
   const s = await getWeeklySettings(env);
   const job = await getSetting(env, 'weekly_job', null);
-  return { ...s, issues: (await syncIssues(env)).map(({ ids, ...x }) => ({ ...x, count: ids.length })).reverse().slice(0, 8), next: nextPublish(now(), s.hour), job: job && { done: job.done, i: job.i, total: job.picks?.length ?? WEEKLY_COUNT, made: job.ids.length, error: clean(job.error, 200), started: job.started } };
+  const all = await syncIssues(env);
+  return { ...s, groups: await weeklyItems(env, all), issues: all.map(({ ids, ...x }) => ({ ...x, count: ids.length })).reverse().slice(0, 8), next: nextPublish(now(), s.hour), job: job && { done: job.done, i: job.i, total: job.picks?.length ?? WEEKLY_COUNT, made: job.ids.length, error: clean(job.error, 200), started: job.started } };
 }
 
 export async function saveWeekly(env, body) {

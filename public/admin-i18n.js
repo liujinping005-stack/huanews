@@ -1,6 +1,15 @@
 // 管理界面的日语、英语对照：'中文原文': [日本語, English]
 // 代码里写 tr('中文原文')，没有对照的语言（简体、繁体）直接显示中文
 const AT = {
+  "换掉周刊里的新闻": ["週刊の記事を差し替える", "Replace stories in the weekly"],
+  "点“换一条”，从已经发布的新闻里挑一条顶替。原来那条只是隐藏。": ["「差し替え」を押して、公開済みのニュースから選びます。元の記事は非表示になるだけです。", "Press Replace and pick a published story. The old one is only hidden."],
+  "还没发表的": ["未公開", "Not yet published"],
+  "第 {n} 号": ["第 {n} 号", "No. {n}"],
+  "换一条": ["差し替え", "Replace"],
+  "输入关键词搜已发布的新闻": ["キーワードで公開済みニュースを検索", "Search published news by keyword"],
+  "搜索": ["検索", "Search"],
+  "用这条新闻顶替周刊里的那一条？": ["このニュースに差し替えますか？", "Replace the weekly story with this one?"],
+  "已换好": ["差し替えました", "Replaced"],
   "继续制作": ["作成を続ける", "Continue"],
   "制作中…已完成 {i}/{total}（请不要关闭本页）": ["作成中… {i}/{total}（このページを閉じないでください）", "Working… {i}/{total} done (keep this page open)"],
   "做好了，共 {n} 篇": ["完成しました（{n} 本）", "Done: {n} articles"],
