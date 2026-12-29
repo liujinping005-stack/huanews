@@ -105,7 +105,7 @@ async function mountWeekly() {
         const r = await api('/admin/weekly/step', 'POST');
         b.textContent = tr('制作中…已完成 {i}/{total}（请不要关闭本页）', { i: r.i, total: r.total });
         if (r.done) { toast(r.error || tr('做好了，共 {n} 篇', { n: r.made })); break; }
-        if (r.quota) { toast(tr('今天的 AI 免费额度用完了，早上 9 点恢复后会自动接着做')); break; }
+        if (r.quota && !r.busy) { toast(tr('Cloudflare 回答“额度用完”（看板有余额时也可能这样）。程序每半小时自动再试，也可以过一会儿点“继续制作”')); break; }
         if (r.busy) await new Promise((ok) => setTimeout(ok, 10000));
         else if (r.error && ++errors >= 5) { toast(r.error); break; }
       }

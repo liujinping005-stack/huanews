@@ -12,6 +12,7 @@ const DAY = 864e5;
 const JST = 9 * 36e5;
 const EMPTY = { on: true, auto: true, hour: 12, images: true };
 const QUOTA = /4006|neurons|daily free allocation/i;
+const RETRY = 30 * 60e3;
 
 export const getWeeklySettings = async (env) => ({ ...EMPTY, ...(await getSetting(env, 'weekly', {})) });
 
@@ -95,7 +96,7 @@ export async function weeklyStep(env, byHand = false) {
     if (job?.manual && job.ids.length && job.started >= publishAt - 3 * 36e5) return false;
     job = newJob({ key: to, from: to - 7 * DAY, to, publishAt });
   } else if (!s.on && !job.manual && !byHand) return false;
-  if (!byHand && job.waitUntil > t) return false; // 额度用完了，等恢复
+  if (!byHand && job.waitUntil > t && job.waitUntil <= t + RETRY) return false; // 刚报过额度用完，过半小时再试
   if (job.busy > t - 5 * 60e3) return false;
   job.busy = t;
   await setSetting(env, 'weekly_job', job);
@@ -112,8 +113,8 @@ export async function weeklyStep(env, byHand = false) {
     console.log(`weekly: ${e.message}`);
     worked = false;
     job.error = e.message.slice(0, 200);
-    // AI 额度用完不算失败：等到东京时间早上 9 点额度恢复再接着做
-    if (QUOTA.test(e.message)) job.waitUntil = (Math.floor(now() / DAY) + 1) * DAY;
+    // AI 额度用完不算失败。Cloudflare 有时看板还有余额也报用完，所以每半小时再试一次，不干等到第二天
+    if (QUOTA.test(e.message)) job.waitUntil = now() + RETRY;
     else {
       job.fails++;
       // 同一条失败 3 次则跳过
