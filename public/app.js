@@ -61,7 +61,7 @@ function chrome() {
   $('#account').innerHTML = `<a href="#/saved"><button>🔖 ${t('bookmarks')}</button></a>${S.admin ? `<a href="#/admin"><button class="primary">${t('admin')}</button></a>` : ''}`;
   $('#search input').placeholder = t('search');
   $('#search button').textContent = t('search');
-  $('#foot').innerHTML = `<p class="foot-about"><a class="foot-submit" href="#/submit">俺も投稿したい！</a> <a href="#/about">${t('about')}</a></p>© ${new Date().getFullYear()} 華洋通信社 HUA WORLD PRESS`;
+  $('#foot').innerHTML = `<p class="foot-about"><a class="foot-ai" href="https://huanews-ai.s2026378.workers.dev/?lang=${S.lang}">✦ ${{ ja: 'ミレナSI に聞く', 'zh-Hans': '问问 ミレナSI', 'zh-Hant': '問問 ミレナSI', en: 'Ask ミレナSI' }[S.lang] || 'ミレナSI'}</a> <a class="foot-submit" href="#/submit">俺も投稿したい！</a> <a href="#/about">${t('about')}</a></p>© ${new Date().getFullYear()} 華洋通信社 HUA WORLD PRESS`;
   clocks();
   quotes();
 }

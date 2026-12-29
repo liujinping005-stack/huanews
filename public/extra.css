@@ -118,3 +118,8 @@ html.ui-admin .mu-card{display:none}
 .aidup>div{display:flex;flex-direction:column;gap:3px;min-width:0;overflow-wrap:anywhere}
 .aidup button{flex:none}
 @media (max-width:600px){.aidup{flex-direction:column;align-items:flex-start}}
+
+/* 网页最下面的 AI 入口：颜色一直流动 */
+.foot-about a.foot-ai{border:0;color:#fff;font-weight:700;background:linear-gradient(90deg,#2563eb,#7c3aed,#db2777,#ea580c,#059669,#0891b2,#2563eb);background-size:300% 100%;animation:ai-flow 6s linear infinite,ai-glow 4s ease-in-out infinite;text-shadow:0 1px 2px rgba(0,0,0,.3)}
+@keyframes ai-flow{to{background-position:300% 0}}
+@keyframes ai-glow{0%,100%{box-shadow:0 0 14px rgba(124,58,237,.65)}33%{box-shadow:0 0 18px rgba(219,39,119,.65)}66%{box-shadow:0 0 18px rgba(8,145,178,.65)}}
