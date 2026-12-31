@@ -39,11 +39,12 @@ const player = (() => {
   }
 
   // 浏览器不许网页自己出声时，等访客第一次点页面任何地方就开始
-  const kick = (e) => { if (!box.contains(e.target) && want && audio.paused && audio.src) tryPlay(); };
+  const kick = (e) => { if (!document.querySelector('.intro') && !box.contains(e.target) && want && audio.paused && audio.src) tryPlay(); };
   const EVENTS = ['click', 'touchend', 'keydown'];
   const arm = () => EVENTS.forEach((n) => document.addEventListener(n, kick, true));
   const disarm = () => EVENTS.forEach((n) => document.removeEventListener(n, kick, true));
-  const tryPlay = () => audio.play().then(disarm, arm);
+  // 开机动画放完才开始
+  const tryPlay = () => Promise.resolve(window.introDone).then(() => (want ? audio.play().then(disarm, arm) : null));
 
   let upcoming = null;
   function pickNext(step = 1) {

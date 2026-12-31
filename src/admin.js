@@ -6,6 +6,7 @@ import { DEFAULT_SYMBOLS } from './market.js';
 import { getBanner, saveBanner } from './banner.js';
 import { getNotice, saveNotice } from './notice.js';
 import { getFooter, saveFooter } from './footer.js';
+import { saveIntro } from './intro.js';
 import { editorialState, editorialChat, savePolicy, clearChat, duplicateCandidates, deleteDuplicates, applyEdit, discardEdit, undoEdit } from './editorial.js';
 import { swapNews, undoSwap } from './swap.js';
 import { weeklyStatus, saveWeekly, runWeeklyNow, weeklyNext, replaceWeekly } from './weekly.js';
@@ -147,6 +148,7 @@ export async function adminRoutes(req, env, path, body, url) {
   if (path === '/api/admin/editorial/unswap' && m === 'POST') return json(await undoSwap(env, body));
   if (path === '/api/admin/duplicates' && m === 'GET') return json(await duplicateCandidates(env));
   if (path === '/api/admin/duplicates' && m === 'POST') return json(await deleteDuplicates(env, body));
+  if (path === '/api/admin/intro' && m === 'PUT') return json(await saveIntro(env, body));
   if (path === '/api/admin/footer' && m === 'GET') return json(await getFooter(env));
   if (path === '/api/admin/footer' && m === 'PUT') return json(await saveFooter(env, body));
   if (path === '/api/admin/notice' && m === 'GET') return json(await getNotice(env));

@@ -1,6 +1,22 @@
 // 管理界面的日语、英语对照：'中文原文': [日本語, English]
 // 代码里写 tr('中文原文')，没有对照的语言（简体、繁体）直接显示中文
 const AT = {
+  "🎬 开机动画": ["🎬 起動アニメーション", "🎬 Opening animation"],
+  "开机动画": ["起動アニメーション", "Opening animation"],
+  "访客打开网站时，logo 由粒子拼接出来。访客可以按“跳过”。": ["サイトを開くと、ロゴが粒子から組み上がります。訪問者は「スキップ」できます。", "The logo assembles from particles when the site opens. Visitors can skip it."],
+  "开启开机动画": ["起動アニメーションを表示する", "Show the opening animation"],
+  "时长（秒，2 到 15）": ["長さ（秒、2〜15）", "Length (seconds, 2 to 15)"],
+  "多久播放一次": ["再生する頻度", "How often"],
+  "每次打开或刷新都播": ["開くたび・再読み込みのたび", "Every open or reload"],
+  "每个标签页第一次打开时播": ["タブごとに最初の 1 回", "Once per tab"],
+  "每位访客每天一次": ["訪問者ごとに 1 日 1 回", "Once a day per visitor"],
+  "背景音乐": ["BGM", "Music"],
+  "不要音乐": ["音楽なし", "No music"],
+  "或上传一段新的（MP3 等，4MB 以内，建议和动画一样短）": ["または新しい音源をアップロード（MP3 など、4MB まで。短いものがおすすめ）", "Or upload a new one (MP3 etc., up to 4MB; keep it short)"],
+  "浏览器一般不允许网页自己出声。放不出声音时，画面上会有“开启声音”按钮，访客按了从头带声音播放。": ["ブラウザは通常、自動で音を鳴らすことを許可しません。その場合は「音を出す」ボタンが表示され、押すと音付きで最初から再生します。", "Browsers usually block sound until the visitor acts. A “Sound on” button then appears and replays with sound."],
+  "预览": ["プレビュー", "Preview"],
+  "请选 4MB 以内的 MP3、M4A、AAC、OGG 或 WAV": ["4MB 以内の MP3・M4A・AAC・OGG・WAV を選んでください", "Choose an MP3, M4A, AAC, OGG or WAV up to 4MB"],
+  "开机音乐": ["起動音", "Intro"],
   "底部按钮": ["フッターのボタン", "Footer buttons"],
   "🔗 底部按钮": ["🔗 フッターのボタン", "🔗 Footer buttons"],
   "按钮上的字": ["ボタンの文字", "Button text"],

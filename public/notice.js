@@ -1,6 +1,7 @@
 // 公告弹窗（访客看到的）和后台的公告编辑
 
 async function showNotice() {
+  await window.introDone; // 开机动画放完再弹
   let n;
   try { n = await api(`/notice?lang=${S.lang}`); } catch { return; }
   if (!n.body || /^#\/(admin|edit)/.test(location.hash)) return;
