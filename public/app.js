@@ -50,6 +50,25 @@ function clocks() {
   }).join('');
 }
 
+// 网页最下面的按钮，哪些显示由后台决定
+function drawFoot() {
+  if (S.foot === undefined) { // 第一次先读设置，读不到就按默认显示
+    S.foot = null;
+    api('/footer').catch(() => ({ hide: [], buttons: [] })).then((f) => { S.foot = f; drawFoot(); });
+  }
+  let row = '';
+  if (S.foot) {
+    const show = (k) => !S.foot.hide.includes(k);
+    row = [
+      show('ai') && `<a class="foot-ai" href="https://huanews-ai.s2026378.workers.dev/?lang=${S.lang}">✦ ${{ ja: 'ミレナSI に聞く', 'zh-Hans': '问问 ミレナSI', 'zh-Hant': '問問 ミレナSI', en: 'Ask ミレナSI' }[S.lang] || 'ミレナSI'}</a>`,
+      show('submit') && '<a class="foot-submit" href="#/submit">俺も投稿したい！</a>',
+      show('about') && `<a href="#/about">${t('about')}</a>`,
+      ...S.foot.buttons.map((b) => `<a href="${esc(b.url)}"${b.url.startsWith('http') ? ' target="_blank" rel="noopener"' : ''}>${esc(b.label)}</a>`),
+    ].filter(Boolean).join(' ');
+  }
+  $('#foot').innerHTML = `<p class="foot-about">${row}</p>© ${new Date().getFullYear()} 華洋通信社 HUA WORLD PRESS`;
+}
+
 function chrome() {
   document.documentElement.lang = S.lang;
   document.documentElement.classList.toggle('us-colors', S.colors === 'green');
@@ -61,7 +80,7 @@ function chrome() {
   $('#account').innerHTML = `<a href="#/saved"><button>🔖 ${t('bookmarks')}</button></a>${S.admin ? `<a href="#/admin"><button class="primary">${t('admin')}</button></a>` : ''}`;
   $('#search input').placeholder = t('search');
   $('#search button').textContent = t('search');
-  $('#foot').innerHTML = `<p class="foot-about"><a class="foot-ai" href="https://huanews-ai.s2026378.workers.dev/?lang=${S.lang}">✦ ${{ ja: 'ミレナSI に聞く', 'zh-Hans': '问问 ミレナSI', 'zh-Hant': '問問 ミレナSI', en: 'Ask ミレナSI' }[S.lang] || 'ミレナSI'}</a> <a class="foot-submit" href="#/submit">俺も投稿したい！</a> <a href="#/about">${t('about')}</a></p>© ${new Date().getFullYear()} 華洋通信社 HUA WORLD PRESS`;
+  drawFoot();
   clocks();
   quotes();
 }

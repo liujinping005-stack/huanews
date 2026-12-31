@@ -144,3 +144,27 @@ async function mountWeekly() {
     await mountWeekly();
   }));
 }
+
+// 后台：网页最下面的按钮
+async function mountFooter() {
+  const box = $('#footAdmin');
+  if (!box) return;
+  const f = await api('/admin/footer');
+  const builtin = [['ai', '✦ ミレナSI'], ['submit', '俺も投稿したい！'], ['about', t('about')]];
+  const row = (b = {}) => `<div class="fb-row"><input data-k="label" maxlength="30" placeholder="${tr('按钮上的字')}" value="${esc(b.label || '')}"><input data-k="url" maxlength="300" placeholder="${tr('点了打开的网址')}" value="${esc(b.url || '')}"><button type="button" class="fb-del">${tr('删除')}</button></div>`;
+  box.innerHTML = `<p class="meta">${tr('原有的按钮取消打勾就会从网页上消失。')}</p>
+    ${builtin.map(([k, n]) => `<p><label><input type="checkbox" data-show="${k}" ${f.hide.includes(k) ? '' : 'checked'}> ${esc(n)}</label></p>`).join('')}
+    <h3>${tr('自己添加的按钮')}</h3><div class="fb-list">${f.buttons.map(row).join('')}</div>
+    <p><button type="button" class="fb-add">${tr('添加一个按钮')}</button> <button type="button" class="primary fb-save">${tr('保存')}</button></p>`;
+  const list = box.querySelector('.fb-list');
+  box.querySelector('.fb-add').addEventListener('click', () => list.insertAdjacentHTML('beforeend', row()));
+  list.addEventListener('click', (e) => e.target.closest('.fb-del')?.closest('.fb-row').remove());
+  box.querySelector('.fb-save').addEventListener('click', guard(async () => {
+    const buttons = [...list.children].map((r) => ({ label: r.querySelector('[data-k=label]').value.trim(), url: r.querySelector('[data-k=url]').value.trim() })).filter((b) => b.label || b.url);
+    if (buttons.some((b) => !b.label || !b.url)) return toast(tr('每个按钮都要填文字和网址'));
+    S.foot = await api('/admin/footer', 'PUT', { hide: [...box.querySelectorAll('[data-show]')].filter((c) => !c.checked).map((c) => c.dataset.show), buttons });
+    drawFoot();
+    toast(tr('已保存'));
+    await mountFooter();
+  }));
+}

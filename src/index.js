@@ -7,6 +7,7 @@ import { market } from './market.js';
 import { heatmap } from './heatmap.js';
 import { publicBanner } from './banner.js';
 import { publicNotice } from './notice.js';
+import { getFooter } from './footer.js';
 import { publicMusic, musicChunk } from './music.js';
 import { syncIssues } from './issues.js';
 import { getAbout } from './about.js';
@@ -64,6 +65,7 @@ async function api(req, env, ctx, url) {
   if (path === '/api/me') return json({ admin });
   if (path === '/api/banner' && method === 'GET') return json(await publicBanner(env));
   if (path === '/api/categories' && method === 'GET') return json((await getCategories(env)).map(({ id, names, hidden }) => ({ id, names, hidden })));
+  if (path === '/api/footer' && method === 'GET') return json(await getFooter(env));
   if (path === '/api/notice' && method === 'GET') return json(await publicNotice(env, lang));
   if (path === '/api/weekly/issues' && method === 'GET') return json(await syncIssues(env));
   if (path === '/api/music' && method === 'GET') return json(await publicMusic(env));

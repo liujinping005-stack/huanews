@@ -1,6 +1,14 @@
 // 管理界面的日语、英语对照：'中文原文': [日本語, English]
 // 代码里写 tr('中文原文')，没有对照的语言（简体、繁体）直接显示中文
 const AT = {
+  "底部按钮": ["フッターのボタン", "Footer buttons"],
+  "🔗 底部按钮": ["🔗 フッターのボタン", "🔗 Footer buttons"],
+  "按钮上的字": ["ボタンの文字", "Button text"],
+  "点了打开的网址": ["リンク先の URL", "Link URL"],
+  "原有的按钮取消打勾就会从网页上消失。": ["元からあるボタンはチェックを外すとページから消えます。", "Untick a built-in button to remove it from the page."],
+  "自己添加的按钮": ["追加したボタン", "Your own buttons"],
+  "添加一个按钮": ["ボタンを追加", "Add a button"],
+  "每个按钮都要填文字和网址": ["各ボタンに文字と URL を入力してください", "Each button needs text and a URL"],
   "换掉周刊里的新闻": ["週刊の記事を差し替える", "Replace stories in the weekly"],
   "点“换一条”，从已经发布的新闻里挑一条顶替。原来那条只是隐藏。": ["「差し替え」を押して、公開済みのニュースから選びます。元の記事は非表示になるだけです。", "Press Replace and pick a published story. The old one is only hidden."],
   "还没发表的": ["未公開", "Not yet published"],

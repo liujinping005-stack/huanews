@@ -4,7 +4,7 @@ const catOptions = (sel) => [...allIds(), ...(sel === 'weekly' ? ['weekly'] : []
 const STATUS = { published: '已发布', scheduled: '定时发布', draft: '草稿', hidden: '隐藏' };
 const ORIGIN = { ai: 'AI抓取', x: 'X', admin: '手动', user: '投稿' };
 
-const ADMIN_TABS = [['overview', '📊 概览'], ['subs', '📮 投稿审核'], ['cats', '🗂 栏目管理'], ['banner', '🖼 顶部轮播'], ['ai', '🤖 AI 编辑部'], ['frontai', '💬 ミレナSI'], ['notice', '📢 公告'], ['weekly', '📅 周刊'], ['music', '🎵 音乐'], ['about', '👤 創立者について'], ['news', '📰 新闻管理'], ['comments', '💬 评论管理'], ['import', '🔗 贴链接'], ['settings', '⚙️ 设置']];
+const ADMIN_TABS = [['overview', '📊 概览'], ['subs', '📮 投稿审核'], ['cats', '🗂 栏目管理'], ['banner', '🖼 顶部轮播'], ['ai', '🤖 AI 编辑部'], ['frontai', '💬 ミレナSI'], ['notice', '📢 公告'], ['foot', '🔗 底部按钮'], ['weekly', '📅 周刊'], ['music', '🎵 音乐'], ['about', '👤 創立者について'], ['news', '📰 新闻管理'], ['comments', '💬 评论管理'], ['import', '🔗 贴链接'], ['settings', '⚙️ 设置']];
 
 function viewLogin() {
   main().innerHTML = `<div class="panel"><h2>${tr('管理员登录')}</h2><form id="login">${field('password', tr('管理员密码'), 'password', 'required autocomplete="current-password"')}<button class="primary full">${tr('进入管理界面')}</button></form></div>`;
@@ -39,6 +39,7 @@ async function viewAdmin(tab = location.hash.split('/')[2] || 'overview') {
   <div class="panel wide" data-pane="music"><h2>${tr('音乐')}</h2><div id="musicAdmin"></div></div>
   <div class="panel wide" data-pane="ai"><h2>${tr('AI 编辑部')}</h2><div id="editorialAdmin"></div></div>
   <div class="panel wide" data-pane="frontai"><h2>${'ミレナSI'}</h2><p class="meta">${tr('在下面用对话告诉访客用的 AI：你是谁、什么问题怎么回答、工作要求。先输入那个 AI 的管理员密码。')} <a href="https://huanews-ai.s2026378.workers.dev/admin" target="_blank" rel="noopener">${tr('在新页面打开')}</a></p><iframe src="https://huanews-ai.s2026378.workers.dev/admin" title="ミレナSI" loading="lazy" style="width:100%;height:75vh;min-height:520px;border:1px solid #ddd;border-radius:12px"></iframe></div>
+  <div class="panel wide" data-pane="foot"><h2>${tr('底部按钮')}</h2><div id="footAdmin"></div></div>
   <div class="panel wide" data-pane="notice"><h2>${tr('公告')}</h2><div id="noticeEditor"></div></div>
   <div class="panel wide" data-pane="banner"><h2>${tr('顶部轮播')}</h2><div id="banner"></div></div>
   <div class="panel wide" data-pane="about"><h2>${tr('創立者について')}</h2><div id="aboutEditor"></div></div>
@@ -75,6 +76,7 @@ async function viewAdmin(tab = location.hash.split('/')[2] || 'overview') {
   mountSubs(subs);
   mountBanner(bn);
   mountNotice();
+  mountFooter();
   mountEditorial();
   mountCleanup();
   mountWeekly();
