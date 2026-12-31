@@ -1,5 +1,6 @@
 // 正文里引用已发表的新闻：单独一行写 [[#编号]]，读者看到的是一张引用卡片
-const LINE = /^[ \t]*\[\[#(\d+)\]\][ \t]*$/;
+// [[video:ID]] 是嵌入视频，和引用标记一样：摘要里去掉，翻译时原样保留
+const LINE = /^[ \t]*\[\[(?:#(\d+)|video:[a-f0-9]{12})\]\][ \t]*$/;
 const MAX_REFS = 10;
 
 export const stripRefs = (body) => String(body || '').split('\n').filter((l) => !LINE.test(l)).join('\n').replace(/\n{3,}/g, '\n\n').trim();

@@ -38,8 +38,18 @@ function bodyHtml(text, images, refs) {
 const REF_LINE = /^[ \t]*\[\[#(\d+)\]\][ \t]*$/;
 const REF_FROM = { ja: '当社の記事より', 'zh-Hant': '引自本社報導', 'zh-Hans': '引自本社报道', en: 'From our earlier report' };
 const refsIn = (body) => [...new Set(String(body || '').split('\n').map((l) => Number(REF_LINE.exec(l)?.[1])).filter((n) => n > 0))];
+// ---------- 嵌入视频 ----------
+// 单独一行 [[video:ID]]。只会嵌入下面这个网站的视频
+const VIDEO_SITE = 'https://hdr-share.https://hdrvideowatching.liujinping005.workers.dev/.workers.dev';
+function withVideos(html) {
+  return html.replace(/\n*^[ \t]*\[\[video:([a-f0-9]{12})\]\][ \t]*$\n*/gm, (all, id) =>
+    `<div class="video-embed"><iframe src="${VIDEO_SITE}/embed/${id}" title="video" loading="lazy" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe></div>`);
+}
+function addVideo(body, at, id) {
+  return addRef(body, at, 0).replace('[[#0]]', `[[video:${id}]]`);
+}
 function withRefs(html, refs) {
-  return html.replace(/\n*^[ \t]*\[\[#(\d+)\]\][ \t]*$\n*/gm, (all, id) => {
+  return withVideos(html).replace(/\n*^[ \t]*\[\[#(\d+)\]\][ \t]*$\n*/gm, (all, id) => {
     const r = refs?.find((x) => x.id === Number(id));
     if (!r) return '\n\n';
     return `<a class="ref-card" href="#/a/${r.id}"><span class="ref-text"><span class="ref-from">${REF_FROM[S.lang] || REF_FROM.ja}</span><strong>${esc(r.title)}</strong><span class="ref-ex">${esc(r.excerpt)}</span><span class="ref-date">${date(r.created_at)}</span></span>${img(r.photo, 'ref-img')}</a>`;
@@ -166,6 +176,7 @@ async function viewEditor(id) {
     <div class="ed-bar">
       <label class="cv-file">${tr('🖼 插入图片')}<input type="file" id="inline" accept="image/*" multiple></label>
       <button type="button" id="cite">${tr('引用已发表的新闻')}</button>
+      <button type="button" id="addvideo">${tr('🎬 插入视频')}</button>
       <span id="imgtools" hidden>
         ${tool('left', tr('靠左'))}${tool('center', tr('居中'))}${tool('right', tr('靠右'))}${tool('wrapL', tr('左图右文'))}${tool('wrapR', tr('右图左文'))}
         <label>${tr('大小')} <input type="range" id="size" min="15" max="100"><output id="sizev"></output></label>
@@ -223,6 +234,18 @@ async function viewEditor(id) {
     titles[a.id] = a.title;
     const { i, at } = point();
     for (const [k] of LANGS) if (k === st.lang || st.bodies[k].trim()) st.bodies[k] = addRef(st.bodies[k], at, a.id);
+    st.images.slice(i).forEach((im) => { im.at += 1; });
+    st.dirty = true; touched = false; caret = null; sel = -1;
+    draw();
+  }
+  function insertVideo() {
+    const input = prompt(tr('粘贴视频页面的链接或视频 ID'));
+    if (!input) return;
+    const id = /(?:^|\/(?:w|embed)\/)([a-f0-9]{12})(?:$|[?#/])/.exec(input.trim())?.[1];
+    if (!id) return toast(tr('没有找到视频 ID'));
+    sync();
+    const { i, at } = point();
+    for (const [k] of LANGS) if (k === st.lang || st.bodies[k].trim()) st.bodies[k] = addVideo(st.bodies[k], at, id);
     st.images.slice(i).forEach((im) => { im.at += 1; });
     st.dirty = true; touched = false; caret = null; sel = -1;
     draw();
@@ -336,6 +359,7 @@ async function viewEditor(id) {
 
   doc.addEventListener('input', () => { changed(); listRefs(); });
   $('#cite').addEventListener('click', () => openRefPicker(cite));
+  $('#addvideo').addEventListener('click', insertVideo);
   $('#cited').addEventListener('click', (e) => { const n = e.target.dataset.uncite; if (n) uncite(Number(n)); });
   doc.addEventListener('focusin', () => { if (sel >= 0) { sel = -1; tools(); } });
   doc.addEventListener('paste', guard(async (e) => {
