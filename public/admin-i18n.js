@@ -1,6 +1,13 @@
 // 管理界面的日语、英语对照：'中文原文': [日本語, English]
 // 代码里写 tr('中文原文')，没有对照的语言（简体、繁体）直接显示中文
 const AT = {
+  "上架时间": ["掲載開始", "Start"],
+  "下架时间": ["掲載終了", "End"],
+  "展示中": ["掲載中", "Live"],
+  "等待上架": ["掲載待ち", "Scheduled"],
+  "已下架": ["掲載終了", "Ended"],
+  "第 {n} 张的下架时间要晚于上架时间": ["{n} 枚目：終了日時は開始日時より後にしてください", "Image {n}: the end time must be after the start time"],
+  "上架、下架时间按你电脑或手机的当地时间。留空表示马上展示、一直展示。": ["日時はお使いの端末の現地時間です。空欄は「すぐ掲載」「無期限」です。", "Times are your device’s local time. Leave empty to show right away and indefinitely."],
   "🎬 开机动画": ["🎬 起動アニメーション", "🎬 Opening animation"],
   "开机动画": ["起動アニメーション", "Opening animation"],
   "访客打开网站时，logo 由粒子拼接出来。访客可以按“跳过”。": ["サイトを開くと、ロゴが粒子から組み上がります。訪問者は「スキップ」できます。", "The logo assembles from particles when the site opens. Visitors can skip it."],

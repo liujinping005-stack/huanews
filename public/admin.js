@@ -4,7 +4,7 @@ const catOptions = (sel) => [...allIds(), ...(sel === 'weekly' ? ['weekly'] : []
 const STATUS = { published: '已发布', scheduled: '定时发布', draft: '草稿', hidden: '隐藏' };
 const ORIGIN = { ai: 'AI抓取', x: 'X', admin: '手动', user: '投稿' };
 
-const ADMIN_TABS = [['overview', '📊 概览'], ['subs', '📮 投稿审核'], ['cats', '🗂 栏目管理'], ['banner', '🖼 顶部轮播'], ['ai', '🤖 AI 编辑部'], ['frontai', '💬 ミレナSI'], ['intro', '🎬 开机动画'], ['notice', '📢 公告'], ['foot', '🔗 底部按钮'], ['weekly', '📅 周刊'], ['music', '🎵 音乐'], ['about', '👤 創立者について'], ['news', '📰 新闻管理'], ['comments', '💬 评论管理'], ['import', '🔗 贴链接'], ['settings', '⚙️ 设置']];
+const ADMIN_TABS = [['overview', '📊 概览'], ['subs', '📮 投稿审核'], ['cats', '🗂 栏目管理'], ['banner', '🖼 顶部轮播'], ['ai', '🤖 AI 编辑部'], ['frontai', '💬 ミレナSI'], ['intro', '开机动画'], ['notice', '📢 公告'], ['foot', '🔗 底部按钮'], ['weekly', '📅 周刊'], ['music', '🎵 音乐'], ['about', '👤 創立者について'], ['news', '📰 新闻管理'], ['comments', '💬 评论管理'], ['import', '🔗 贴链接'], ['settings', '⚙️ 设置']];
 
 function viewLogin() {
   main().innerHTML = `<div class="panel"><h2>${tr('管理员登录')}</h2><form id="login">${field('password', tr('管理员密码'), 'password', 'required autocomplete="current-password"')}<button class="primary full">${tr('进入管理界面')}</button></form></div>`;
@@ -259,11 +259,13 @@ function storageBlock(s) {
 
 function mountBanner(saved) {
   const box = $('#banner');
-  const blank = () => ({ photo: '', title: '', link: '' });
+  const blank = () => ({ photo: '', title: '', link: '', start: 0, end: 0 });
+  const state = (x) => (!x.photo ? '' : x.end && Date.now() >= x.end ? tr('已下架') : x.start && Date.now() < x.start ? tr('等待上架') : tr('展示中'));
+  const when = (x, k, label) => `<label class="slot-when">${tr(label)}<input type="datetime-local" data-t="${k}" value="${x[k] ? localInput(x[k]) : ''}"></label>`;
   const slides = saved.slides.map((x) => ({ ...x }));
   let count = saved.count;
   const fill = () => { while (slides.length < count) slides.push(blank()); };
-  box.innerHTML = `<p class="note">${tr('显示在首页最上方。比例固定，建议尺寸 1920 × 730。其他比例的照片会完整显示，空出的部分为深色。改完要点“保存轮播”。')}</p>
+  box.innerHTML = `<p class="note">${tr('显示在首页最上方。比例固定，建议尺寸 1920 × 730。其他比例的照片会完整显示，空出的部分为深色。改完要点“保存轮播”。')}</p><p class="note">${tr('上架、下架时间按你电脑或手机的当地时间。留空表示马上展示、一直展示。')}</p>
     <div class="row"><div>${field('count', tr('总张数（1-20）'), 'number', `id="bcount" value="${count}" min="1" max="20"`)}</div><div>${field('seconds', tr('几秒切换一张（2-60）'), 'number', `id="bsec" value="${saved.seconds}" min="2" max="60"`)}</div></div>
     <label>${tr('一次选多张照片（按顺序填进空位）')}</label><input type="file" id="bmany" accept="image/*" multiple>
     <div id="slots"></div><div class="actions"><button type="button" class="primary" id="bsave">${tr('保存轮播')}</button></div>`;
@@ -271,6 +273,7 @@ function mountBanner(saved) {
     fill();
     $('#slots').innerHTML = slides.slice(0, count).map((x, i) => `<div class="slot" data-i="${i}"><div class="pic">${x.photo ? `<img src="/api/photos/${esc(x.photo)}" alt="">` : `<div>${tr('第 {n} 张（空）', { n: i + 1 })}</div>`}<input type="file" accept="image/*" data-file></div>
       <div class="info"><input data-k="title" maxlength="120" placeholder="${tr('标题（可空）')}" value="${esc(x.title)}"><input data-k="link" maxlength="500" placeholder="${tr('点击后打开的网址（可空），如 https://… 或 #/a/12')}" value="${esc(x.link)}">
+      <div class="slot-times">${when(x, 'start', '上架时间')}${when(x, 'end', '下架时间')}<span class="slot-state">${state(x)}</span></div>
       <div><button type="button" data-move="-1" ${i ? '' : 'disabled'}>${tr('↑ 上移')}</button> <button type="button" data-move="1" ${i < count - 1 ? '' : 'disabled'}>${tr('↓ 下移')}</button> <button type="button" class="danger" data-clear>${tr('清空')}</button></div></div></div>`).join('');
   };
   const busy = (on) => { $('#bsave').disabled = on; $('#bsave').textContent = on ? tr('照片上传中…') : tr('保存轮播'); };
@@ -290,7 +293,15 @@ function mountBanner(saved) {
       if (files.length > free.length) toast(tr('最多 20 张，有 {n} 张没放进去', { n: files.length - free.length }));
     } finally { busy(false); e.target.value = ''; }
   }));
-  $('#slots').addEventListener('input', (e) => { const k = e.target.dataset.k; if (k) slides[e.target.closest('.slot').dataset.i][k] = e.target.value; });
+  $('#slots').addEventListener('input', (e) => {
+    const { k, t: at } = e.target.dataset;
+    if (!k && !at) return;
+    const row = e.target.closest('.slot');
+    const x = slides[row.dataset.i];
+    if (k) x[k] = e.target.value;
+    else x[at] = e.target.value ? new Date(e.target.value).getTime() : 0;
+    $('.slot-state', row).textContent = state(x);
+  });
   $('#slots').addEventListener('change', guard(async (e) => {
     if (!('file' in e.target.dataset) || !e.target.files[0]) return;
     const x = slides[e.target.closest('.slot').dataset.i];
@@ -306,6 +317,8 @@ function mountBanner(saved) {
     draw();
   });
   $('#bsave').addEventListener('click', guard(async () => {
+    const bad = slides.findIndex((x) => x.start && x.end && x.end <= x.start);
+    if (bad >= 0) return toast(tr('第 {n} 张的下架时间要晚于上架时间', { n: bad + 1 }));
     await api('/admin/banner', 'PUT', { count, seconds: Number($('#bsec').value), slides });
     slider.data = null; // 首页重新读取
     clearInterval(slider.timer);
