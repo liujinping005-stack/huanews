@@ -40,7 +40,7 @@ const REF_FROM = { ja: '当社の記事より', 'zh-Hant': '引自本社報導',
 const refsIn = (body) => [...new Set(String(body || '').split('\n').map((l) => Number(REF_LINE.exec(l)?.[1])).filter((n) => n > 0))];
 // ---------- 嵌入视频 ----------
 // 单独一行 [[video:ID]]。只会嵌入下面这个网站的视频
-const VIDEO_SITE = 'https://hdr-share.https://hdrvideowatching.liujinping005.workers.dev/.workers.dev';
+const VIDEO_SITE = 'https://hdrvideowatching.liujinping005.workers.dev';
 function withVideos(html) {
   return html.replace(/\n*^[ \t]*\[\[video:([a-f0-9]{12})\]\][ \t]*$\n*/gm, (all, id) =>
     `<div class="video-embed"><iframe src="${VIDEO_SITE}/embed/${id}" title="video" loading="lazy" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe></div>`);
