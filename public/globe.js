@@ -38,7 +38,7 @@
     }
   }
   function tick(t) {
-    if (t - last > 80) { if (last && !document.hidden) rot += (t - last) * 0.0025; last = t; draw(); }
+    if (t - last > 80) { if (last && !document.hidden) rot += (t - last) * 0.0025; last = t; if (!document.documentElement.classList.contains('intro-on')) draw(); }
     requestAnimationFrame(tick);
   }
   new ResizeObserver(resize).observe(cv);

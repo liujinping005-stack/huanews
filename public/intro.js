@@ -18,7 +18,7 @@
   function cover() {
     const el = document.createElement('div');
     el.className = 'intro';
-    el.innerHTML = `<canvas aria-hidden="true"></canvas><div class="intro-btns"><button type="button" class="intro-sound" hidden>${words()[1]}</button><button type="button" class="intro-skip">${words()[0]}</button></div>`;
+    el.innerHTML = `<canvas aria-hidden="true"></canvas><img class="intro-logo" src="/logo.png" alt=""><div class="intro-btns"><button type="button" class="intro-sound" hidden>${words()[1]}</button><button type="button" class="intro-skip">${words()[0]}</button></div>`;
     document.body.append(el);
     document.documentElement.classList.add('intro-on');
     return el;
@@ -29,8 +29,14 @@
       const cv = el.querySelector('canvas');
       const ctx = cv.getContext('2d');
       const soundBtn = el.querySelector('.intro-sound');
-      const total = cfg.seconds * 1000;
-      let t0 = 0, raf = 0, timer = 0, over = false, audio = null;
+      // 拼合、完整停留、炸开三段。完整的 logo 至少停 1.2 秒
+      const LEAVE_MS = 450;
+      const total = Math.max(2600, cfg.seconds * 1000);
+      const holdMs = Math.min(2500, Math.max(1200, total * 0.32));
+      const HIT = (total - holdMs - LEAVE_MS) / total, LEAVE = (total - LEAVE_MS) / total;
+      const giveUp = () => { clearTimeout(timer); timer = setTimeout(finish, total * 2 + 4000); };
+      // 按画出来的帧累计时间：卡顿时动画变慢，而不是直接跳过一段
+      let elapsed = 0, last = 0, slow = 16, stride = 1, raf = 0, timer = 0, over = false, audio = null;
       const finish = () => {
         if (over) return;
         over = true;
@@ -58,20 +64,25 @@
         soundBtn.addEventListener('click', () => {
           soundBtn.hidden = true;
           audio.currentTime = 0; audio.play().catch(() => {});
-          t0 = performance.now();
-          clearTimeout(timer); timer = setTimeout(finish, total + 1500);
+          elapsed = 0;
+          giveUp();
         });
       }
 
+      const img = el.querySelector('.intro-logo');
       const logo = new Image();
       logo.onerror = finish;
-      logo.onload = () => {
+      logo.onload = async () => {
+        // 等首页加载完再开始，免得两边抢性能
+        if (document.readyState !== 'complete') await new Promise((ok) => { addEventListener('load', ok, { once: true }); setTimeout(ok, 2500); });
+        await new Promise((ok) => setTimeout(ok, 120));
         if (over) return;
-        const W = el.clientWidth, H = el.clientHeight, dpr = Math.min(2, devicePixelRatio || 1);
-        cv.width = W * dpr; cv.height = H * dpr;
+        const W = el.clientWidth, H = el.clientHeight;
+        cv.width = W; cv.height = H; // 粒子按 1 倍分辨率画（清晰的 logo 是单独的图片），省一大半运算
         const lw = Math.round(Math.min(W * 0.88, 820));
         const lh = Math.round((lw * logo.naturalHeight) / logo.naturalWidth);
         const lx = (W - lw) / 2, ly = (H - lh) / 2;
+        Object.assign(img.style, { left: `${lx}px`, top: `${ly}px`, width: `${lw}px`, height: `${lh}px` });
 
         // 从 logo 上取点
         const off = document.createElement('canvas');
@@ -82,7 +93,7 @@
         const solid = (x, y) => { const i = (y * lw + x) * 4; return px[i + 3] > 120 && px[i] + px[i + 1] + px[i + 2] < 690; };
         let area = 0;
         for (let y = 0; y < lh; y += 2) for (let x = 0; x < lw; x += 2) if (solid(x, y)) area += 4;
-        const step = Math.max(2, Math.sqrt(area / (W < 700 ? 2600 : 5500)));
+        const step = Math.max(2, Math.sqrt(area / (W < 700 ? 1300 : 2600)));
         const groups = new Map(); // 按颜色分组，一次画完一组
         const far = Math.hypot(W, H) / 2;
         for (let gy = 0; gy < lh; gy += step) {
@@ -98,16 +109,15 @@
             groups.get(color).push({
               tx, ty,
               dx: W / 2 + Math.cos(a) * r - tx, dy: H / 2 + Math.sin(a) * r - ty,
-              delay: (x / lw) * 0.2 + Math.random() * 0.14, // 从左到右一波波到位
+              delay: ((x / lw) * 0.35 + Math.random() * 0.2) * HIT, // 从左到右一波波到位
               spin: (2.2 + Math.random() * 1.6) * (Math.random() < 0.85 ? 1 : -1),
               boom: 0.5 + Math.random(),
-              size: step * (0.75 + Math.random() * 0.45),
+              size: step * (0.8 + Math.random() * 0.45),
             });
           }
         }
 
         const clamp = (v) => Math.min(1, Math.max(0, v));
-        const HIT = 0.66, LEAVE = 0.87; // 拼好的时刻、炸开的时刻
         // 任意时刻 t（0~1）粒子在哪里
         const at = (p, t) => {
           if (t > LEAVE) {
@@ -120,46 +130,52 @@
           return [p.tx + (p.dx * c - p.dy * s) * left, p.ty + (p.dx * s + p.dy * c) * left];
         };
         const frame = (now) => {
-          const t = clamp((now - t0) / total);
-          const punch = t > HIT ? 1 + 0.06 * Math.exp(-(t - HIT) * 45) : 1;
-          const solidness = t < LEAVE ? clamp((t - HIT) / 0.07) : clamp(1 - (t - LEAVE) / 0.05);
-          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          const dt = last ? now - last : 16;
+          last = now;
+          elapsed += Math.min(dt, 80);
+          slow = slow * 0.85 + Math.min(dt, 200) * 0.15;
+          if (slow > 28) stride = 2; // 设备吃力就少画一半粒子
+          const t = clamp(elapsed / total);
+          const solidness = t < LEAVE ? clamp((t - HIT) / (220 / total)) : clamp(1 - (t - LEAVE) / (120 / total));
           ctx.clearRect(0, 0, W, H);
-          ctx.translate(W / 2, H / 2); ctx.scale(punch, punch); ctx.translate(-W / 2, -H / 2);
           // 拼好那一瞬间的冲击波
-          const wave = (t - HIT) / 0.2;
+          const wave = (t - HIT) / (800 / total);
           if (wave > 0 && wave < 1) {
+            const grow = 1 - (1 - wave) ** 3;
             ctx.lineWidth = 10 * (1 - wave) + 0.5;
             [['#f26522', 1], ['#1f1f5c', 0.72]].forEach(([c, k]) => {
               ctx.strokeStyle = c; ctx.globalAlpha = (1 - wave) * 0.8;
-              ctx.beginPath(); ctx.ellipse(W / 2, H / 2, far * k * (1 - (1 - wave) ** 3), far * k * 0.55 * (1 - (1 - wave) ** 3), -0.12, 0, Math.PI * 2); ctx.stroke();
+              ctx.beginPath(); ctx.ellipse(W / 2, H / 2, far * k * grow, far * k * 0.55 * grow, -0.12, 0, Math.PI * 2); ctx.stroke();
             });
           }
           if (solidness < 1) {
-            ctx.lineCap = 'round';
-            ctx.globalAlpha = (1 - solidness * 0.92) * clamp(t / 0.06) * (t > LEAVE ? clamp((1 - t) / 0.08) : 1);
+            ctx.lineCap = 'butt';
+            ctx.globalAlpha = (1 - solidness) * clamp(t / 0.05) * (t > LEAVE ? clamp((1 - t) / (200 / total)) : 1);
+            const tail = 28 / total;
             for (const [color, list] of groups) {
-              ctx.strokeStyle = color; ctx.lineWidth = list[0].size;
+              ctx.strokeStyle = color; ctx.lineWidth = list[0].size * (stride > 1 ? 1.4 : 1);
               ctx.beginPath();
-              for (const p of list) {
-                const [x, y] = at(p, t), [ox, oy] = at(p, t - 0.012); // 拖尾
-                ctx.moveTo(ox, oy); ctx.lineTo(x + 0.1, y);
+              for (let i = 0; i < list.length; i += stride) {
+                const p = list[i];
+                const [x, y] = at(p, t), [ox, oy] = at(p, t - tail); // 拖尾
+                const d = Math.hypot(x - ox, y - oy);
+                const k = d < p.size ? p.size / (d || 1) : 1; // 停下来时保持一个小方点
+                ctx.moveTo(d ? x - (x - ox) * k : x - p.size, y - (y - oy) * k); ctx.lineTo(x, y);
               }
               ctx.stroke();
             }
           }
-          if (solidness > 0) { ctx.globalAlpha = solidness; ctx.drawImage(logo, lx, ly, lw, lh); }
           ctx.globalAlpha = 1;
+          img.style.opacity = solidness;
+          img.style.transform = `scale(${t > HIT ? 1 + 0.06 * Math.exp(-((t - HIT) * total) / 110) : 1})`;
           if (t >= 1) return finish();
           raf = requestAnimationFrame(frame);
         };
-        t0 = performance.now();
-        timer = setTimeout(finish, total + 1500); // 页面在后台时不会画帧，也要能结束
+        giveUp();
         raf = requestAnimationFrame(frame);
       };
       logo.src = '/logo.png';
-      timer = setTimeout(finish, 6000); // logo 一直下载不下来就放弃
-      logo.addEventListener('load', () => { if (!over) { clearTimeout(timer); timer = setTimeout(finish, total + 1500); } });
+      timer = setTimeout(finish, 8000); // logo 一直下载不下来就放弃
     });
   }
 

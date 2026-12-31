@@ -140,6 +140,7 @@ html.intro-on{overflow:hidden}
 .intro{position:fixed;inset:0;z-index:10000;background:#fff;transition:opacity .45s ease}
 .intro.out{opacity:0;pointer-events:none}
 .intro canvas{display:block;width:100%;height:100%}
+.intro .intro-logo{position:absolute;max-width:none;opacity:0;pointer-events:none;will-change:transform,opacity}
 .intro-btns{position:absolute;right:max(20px,env(safe-area-inset-right));bottom:max(24px,env(safe-area-inset-bottom));display:flex;gap:10px}
 .intro-btns button{border:1px solid #d2d2d7;border-radius:999px;background:rgba(255,255,255,.88);color:#1d1d1f;font-size:14px;line-height:1.4;padding:9px 22px;cursor:pointer}
 .intro-btns button[hidden]{display:none}
