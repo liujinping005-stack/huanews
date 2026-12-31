@@ -18,7 +18,7 @@
   function cover() {
     const el = document.createElement('div');
     el.className = 'intro';
-    el.innerHTML = `<canvas aria-hidden="true"></canvas><img class="intro-logo" src="/logo.png" alt=""><div class="intro-btns"><button type="button" class="intro-sound" hidden>${words()[1]}</button><button type="button" class="intro-skip">${words()[0]}</button></div>`;
+    el.innerHTML = `<canvas aria-hidden="true"></canvas><img class="intro-logo" src="/logo.png" alt=""><div class="intro-shine"></div><div class="intro-btns"><button type="button" class="intro-sound" hidden>${words()[1]}</button><button type="button" class="intro-skip">${words()[0]}</button></div>`;
     document.body.append(el);
     document.documentElement.classList.add('intro-on');
     return el;
@@ -29,19 +29,21 @@
       const cv = el.querySelector('canvas');
       const ctx = cv.getContext('2d');
       const soundBtn = el.querySelector('.intro-sound');
-      // 拼合、完整停留、炸开三段。完整的 logo 至少停 1.2 秒
-      const LEAVE_MS = 450;
+      // 拼合、完整停留、飞回页眉三段。完整的 logo 至少停 1.2 秒
+      const LEAVE_MS = 750;
       const total = Math.max(2600, cfg.seconds * 1000);
       const holdMs = Math.min(2500, Math.max(1200, total * 0.32));
       const HIT = (total - holdMs - LEAVE_MS) / total, LEAVE = (total - LEAVE_MS) / total;
       const giveUp = () => { clearTimeout(timer); timer = setTimeout(finish, total * 2 + 4000); };
       // 按画出来的帧累计时间：卡顿时动画变慢，而不是直接跳过一段
+      let home = null; // 页眉上的 logo，飞回去时先藏起来
       let elapsed = 0, last = 0, slow = 16, stride = 1, raf = 0, timer = 0, over = false, audio = null;
       const finish = () => {
         if (over) return;
         over = true;
         cancelAnimationFrame(raf); clearTimeout(timer);
         removeEventListener('keydown', onKey, true);
+        if (home) home.style.visibility = '';
         document.documentElement.classList.remove('intro-on');
         el.classList.add('out');
         if (audio) {
@@ -82,7 +84,17 @@
         const lw = Math.round(Math.min(W * 0.88, 820));
         const lh = Math.round((lw * logo.naturalHeight) / logo.naturalWidth);
         const lx = (W - lw) / 2, ly = (H - lh) / 2;
-        Object.assign(img.style, { left: `${lx}px`, top: `${ly}px`, width: `${lw}px`, height: `${lh}px` });
+        const shine = el.querySelector('.intro-shine');
+        const btns = el.querySelector('.intro-btns');
+        [img, shine].forEach((n) => Object.assign(n.style, { left: `${lx}px`, top: `${ly}px`, width: `${lw}px`, height: `${lh}px` }));
+        // 结尾时 logo 飞到页眉的位置；页眉不在画面里（或正滚到别处）就原地放大淡出
+        let dest = null;
+        const findDest = () => {
+          const n = document.querySelector('.brand img');
+          const r = n?.getBoundingClientRect();
+          if (r && r.width && r.top >= 0 && r.bottom <= H) { home = n; return r; }
+          return null;
+        };
 
         // 从 logo 上取点
         const off = document.createElement('canvas');
@@ -136,7 +148,10 @@
           slow = slow * 0.85 + Math.min(dt, 200) * 0.15;
           if (slow > 28) stride = 2; // 设备吃力就少画一半粒子
           const t = clamp(elapsed / total);
-          const solidness = t < LEAVE ? clamp((t - HIT) / (220 / total)) : clamp(1 - (t - LEAVE) / (120 / total));
+          const solidness = clamp((t - HIT) / (320 / total)); // 粒子化成清晰的 logo
+          const out = clamp((t - LEAVE) / (1 - LEAVE));
+          const fly = out < 0.5 ? 4 * out ** 3 : 1 - (-2 * out + 2) ** 3 / 2;
+          if (out > 0 && dest === null) { dest = findDest() || false; if (dest) home.style.visibility = 'hidden'; }
           ctx.clearRect(0, 0, W, H);
           // 拼好那一瞬间的冲击波
           const wave = (t - HIT) / (800 / total);
@@ -148,9 +163,9 @@
               ctx.beginPath(); ctx.ellipse(W / 2, H / 2, far * k * grow, far * k * 0.55 * grow, -0.12, 0, Math.PI * 2); ctx.stroke();
             });
           }
-          if (solidness < 1) {
+          if (solidness < 1 || (out > 0 && out < 1)) {
             ctx.lineCap = 'butt';
-            ctx.globalAlpha = (1 - solidness) * clamp(t / 0.05) * (t > LEAVE ? clamp((1 - t) / (200 / total)) : 1);
+            ctx.globalAlpha = out > 0 ? (1 - out) ** 2 * 0.7 : (1 - solidness) * clamp(t / 0.05); // 飞走时甩出一圈粒子
             const tail = 28 / total;
             for (const [color, list] of groups) {
               ctx.strokeStyle = color; ctx.lineWidth = list[0].size * (stride > 1 ? 1.4 : 1);
@@ -166,8 +181,25 @@
             }
           }
           ctx.globalAlpha = 1;
+          // 停留时：轻轻推近，一道光扫过
+          const hold = clamp((t - HIT) / (LEAVE - HIT));
+          const zoom = 1 + 0.035 * hold + (t > HIT ? 0.06 * Math.exp(-((t - HIT) * total) / 110) : 0);
+          const sweep = clamp((hold - 0.3) / 0.5);
+          shine.style.opacity = sweep > 0 && sweep < 1 && !out ? 1 : 0;
+          shine.style.backgroundPosition = `${100 - sweep * 100}% 0`;
+          shine.style.transform = `scale(${zoom})`;
           img.style.opacity = solidness;
-          img.style.transform = `scale(${t > HIT ? 1 + 0.06 * Math.exp(-((t - HIT) * total) / 110) : 1})`;
+          if (dest) {
+            const x = lx - (lw * (zoom - 1)) / 2, y = ly - (lh * (zoom - 1)) / 2; // 当前看到的左上角
+            const s = (lw * zoom + (dest.width - lw * zoom) * fly) / lw;
+            img.style.transformOrigin = '0 0';
+            img.style.transform = `translate(${x + (dest.left - x) * fly - lx}px, ${y + (dest.top - y) * fly - ly}px) scale(${s})`;
+          } else {
+            img.style.transform = `scale(${zoom + fly * 0.25})`;
+            if (out) img.style.opacity = 1 - fly;
+          }
+          el.style.background = out ? `rgba(255,255,255,${1 - fly})` : '';
+          btns.style.opacity = 1 - clamp(out * 3);
           if (t >= 1) return finish();
           raf = requestAnimationFrame(frame);
         };
